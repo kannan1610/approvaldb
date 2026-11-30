@@ -1,0 +1,12 @@
+{
+    "name": "WorkflowApprovalAPI",
+    "version": "1.0.0",
+    "description": "Workflow Approval Management System REST API built with ColdFusion (CFML) and FW/1",
+    "private": true,
+    "dependencies": {
+        "fw1": "^4.3.0"
+    },
+    "installPaths": {
+        "fw1": "framework/fw1/"
+    }
+}

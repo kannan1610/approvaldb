@@ -1,0 +1,35 @@
+# ColdFusion / CommandBox
+framework/
+WEB-INF/
+.cfconfig.json
+server.json
+
+# Application logs & uploaded files
+logs/*.log
+!logs/.gitkeep
+uploads/attachments/*
+!uploads/attachments/.gitkeep
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# Node / React / Vite (frontend)
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# IDE / OS / Backups
+.vscode/
+.idea/
+*.swp
+*.bak
+*.tmp
+.DS_Store
+Thumbs.db

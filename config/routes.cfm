@@ -1,0 +1,43 @@
+<cfscript>
+// FW/1 REST API Routes (/api/v1/...)
+// Note: Specific static routes are placed before parameterized {id} routes.
+variables.apiRoutes = [
+    // Health check
+    { "$GET/api/v1/health" : "/auth/health" },
+
+    // Authentication APIs
+    { "$POST/api/v1/auth/login" : "/auth/login" },
+    { "$POST/api/v1/auth/refresh" : "/auth/refresh" },
+    { "$POST/api/v1/auth/logout" : "/auth/logout" },
+    { "$GET/api/v1/auth/me" : "/auth/me" },
+
+    // User Management APIs (specific/parameterized routes before collection root)
+    { "$PUT/api/v1/users/:id/roles" : "/users/assignRoles/id/:id" },
+    { "$GET/api/v1/users/:id" : "/users/show/id/:id" },
+    { "$PUT/api/v1/users/:id" : "/users/update/id/:id" },
+    { "$DELETE/api/v1/users/:id" : "/users/deactivate/id/:id" },
+    { "$GET/api/v1/users" : "/users/index" },
+    { "$POST/api/v1/users" : "/users/create" },
+
+    // Published Workflows & Request Management APIs
+    { "$GET/api/v1/workflows/published" : "/requests/publishedWorkflows" },
+    { "$POST/api/v1/requests/:id/cancel" : "/requests/cancel/id/:id" },
+    { "$GET/api/v1/requests/:id" : "/requests/show/id/:id" },
+    { "$GET/api/v1/requests" : "/requests/index" },
+    { "$POST/api/v1/requests" : "/requests/create" },
+
+    // Approval Management APIs
+    { "$GET/api/v1/approvals/pending" : "/approvals/pending" },
+    { "$GET/api/v1/approvals/completed" : "/approvals/completed" },
+    { "$POST/api/v1/approvals/:id/approve" : "/approvals/approve/id/:id" },
+    { "$POST/api/v1/approvals/:id/reject" : "/approvals/reject/id/:id" },
+    { "$POST/api/v1/approvals/:id/return" : "/approvals/returnRequest/id/:id" },
+
+    // Reports & Audit APIs
+    { "$GET/api/v1/reports/approvals" : "/reports/approvals" },
+    { "$GET/api/v1/reports/audit" : "/reports/audit" },
+
+    // CORS Preflight fallback for /api/v1/*
+    { "$OPTIONS/api/v1/*" : "/auth/preflight" }
+];
+</cfscript>
