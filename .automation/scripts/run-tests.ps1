@@ -67,7 +67,6 @@ if ($Label -eq 'generated') {
 } else {
     $pwArgs += $RegressionSubdir
 }
-$pwArgs += @('--headed')
 
 Push-Location $FrontendDir
 try {

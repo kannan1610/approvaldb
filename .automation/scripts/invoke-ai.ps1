@@ -50,7 +50,7 @@ $psi.CreateNoWindow = $true
 $psi.RedirectStandardInput = $true
 $psi.RedirectStandardOutput = $true
 $psi.RedirectStandardError = $true
-$psi.Arguments = "-p `"$promptInstruction`" --output-format text --dangerously-skip-permissions"
+$psi.Arguments = "-p `"$promptInstruction`" --effort low --disable-slash-commands --output-format text --dangerously-skip-permissions"
 
 $proc = New-Object System.Diagnostics.Process
 $proc.StartInfo = $psi
