@@ -23,5 +23,7 @@ You are generating automated Playwright E2E tests for a recent commit in the **W
 
 - **Do NOT edit** any application source files (`controllers/`, `services/`, `models/`, `config/`, `frontend/src/`, etc.).
 - **Do NOT run** `git commit` or modify `.git/`.
-- Only create or update `.spec.ts` files in `frontend/tests/generated/` and `ai-notes.md` in the run folder.
+ **Do NOT run** `npx playwright test`, `npm run dev`, or start any background servers/tasks — `run-tests.ps1` will execute your generated tests right after you exit.
+- Only create or update `.spec.ts` files in `frontend/tests/generated/` and `ai-notes.md` in the run folder, then exit immediately.
+
 
