@@ -14,6 +14,8 @@ BEGIN
         PasswordHash NVARCHAR(500) NOT NULL,
         EmployeeCode NVARCHAR(50) NULL UNIQUE,
         PhoneNumber NVARCHAR(20) NULL,
+        Address NVARCHAR(500) NULL,
+        Pincode NVARCHAR(20) NULL,
         IsActive BIT NOT NULL DEFAULT 1,
         CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
         UpdatedAt DATETIME2 NULL,

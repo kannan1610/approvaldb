@@ -62,7 +62,7 @@ component accessors="true" output="false" {
     ) {
         var errors = variables.validationHelper.validateRequiredFields(
             data = arguments.body,
-            requiredFields = [ "firstName", "email", "password" ]
+            requiredFields = [ "firstName", "lastName", "email", "password", "employeeCode", "phoneNumber", "address", "pincode" ]
         );
 
         if ( structKeyExists( arguments.body, "email" ) && len( trim( arguments.body.email ) ) ) {
@@ -159,7 +159,7 @@ component accessors="true" output="false" {
 
         var errors = variables.validationHelper.validateRequiredFields(
             data = arguments.body,
-            requiredFields = [ "firstName" ]
+            requiredFields = [ "firstName", "lastName", "employeeCode", "phoneNumber", "address", "pincode" ]
         );
 
         if ( !structIsEmpty( errors ) ) {
@@ -179,6 +179,8 @@ component accessors="true" output="false" {
             "managerId" : structKeyExists( arguments.body, "managerId" ) ? ( arguments.body.managerId ?: "" ) : ( existingUser.managerId ?: "" ),
             "employeeCode" : structKeyExists( arguments.body, "employeeCode" ) ? ( arguments.body.employeeCode ?: "" ) : ( existingUser.employeeCode ?: "" ),
             "phoneNumber" : structKeyExists( arguments.body, "phoneNumber" ) ? ( arguments.body.phoneNumber ?: "" ) : ( existingUser.phoneNumber ?: "" ),
+            "address" : structKeyExists( arguments.body, "address" ) ? ( arguments.body.address ?: "" ) : ( existingUser.address ?: "" ),
+            "pincode" : structKeyExists( arguments.body, "pincode" ) ? ( arguments.body.pincode ?: "" ) : ( existingUser.pincode ?: "" ),
             "isActive" : structKeyExists( arguments.body, "isActive" ) ? arguments.body.isActive : existingUser.isActive
         };
 

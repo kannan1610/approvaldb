@@ -33,6 +33,8 @@ export default function UsersPage() {
     password: '',
     employeeCode: '',
     phoneNumber: '',
+    address: '',
+    pincode: '',
     departmentId: '1',
     isActive: true,
     roleIds: [2]
@@ -94,6 +96,8 @@ export default function UsersPage() {
       password: '',
       employeeCode: u.employeeCode || '',
       phoneNumber: u.phoneNumber || '',
+      address: u.address || '',
+      pincode: u.pincode || '',
       departmentId: u.departmentId ? String(u.departmentId) : '',
       isActive: Boolean(u.isActive),
       roleIds: []
@@ -118,6 +122,24 @@ export default function UsersPage() {
   const handleSaveUser = async (e) => {
     e.preventDefault();
     setFormError('');
+
+    const requiredChecks = [
+      ['First Name', formData.firstName],
+      ['Last Name', formData.lastName],
+      ['Employee Code', formData.employeeCode],
+      ['Phone Number', formData.phoneNumber],
+      ['Address', formData.address],
+      ['Pincode', formData.pincode]
+    ];
+    if (!editingUser) {
+      requiredChecks.push(['Email Address', formData.email], ['Password', formData.password]);
+    }
+    const missing = requiredChecks.filter(([, val]) => !String(val || '').trim()).map(([label]) => label);
+    if (missing.length > 0) {
+      setFormError(`Please fill in all required fields: ${missing.join(', ')}`);
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -127,6 +149,8 @@ export default function UsersPage() {
           lastName: formData.lastName,
           employeeCode: formData.employeeCode,
           phoneNumber: formData.phoneNumber,
+          address: formData.address,
+          pincode: formData.pincode,
           departmentId: formData.departmentId ? Number(formData.departmentId) : null,
           isActive: formData.isActive
         });
@@ -139,6 +163,8 @@ export default function UsersPage() {
           password: formData.password,
           employeeCode: formData.employeeCode,
           phoneNumber: formData.phoneNumber,
+          address: formData.address,
+          pincode: formData.pincode,
           departmentId: formData.departmentId ? Number(formData.departmentId) : null,
           roleIds: formData.roleIds
         });
@@ -257,6 +283,8 @@ export default function UsersPage() {
                 <th>Email</th>
                 <th>Code</th>
                 <th>Department</th>
+                <th>Address</th>
+                <th>Pincode</th>
                 <th>Status</th>
                 <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
@@ -264,13 +292,13 @@ export default function UsersPage() {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
+                  <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
                     Loading users...
                   </td>
                 </tr>
               ) : users.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
+                  <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
                     No users found.
                   </td>
                 </tr>
@@ -283,6 +311,8 @@ export default function UsersPage() {
                     <td>{u.email}</td>
                     <td>{u.employeeCode || '—'}</td>
                     <td>{u.departmentName || '—'}</td>
+                    <td>{u.address || '—'}</td>
+                    <td>{u.pincode || '—'}</td>
                     <td>
                       <StatusBadge status={u.isActive ? 'ACTIVE' : 'INACTIVE'} />
                     </td>
@@ -386,6 +416,7 @@ export default function UsersPage() {
                 className="form-control"
                 value={formData.lastName}
                 onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
+                required
               />
             </div>
           </div>
@@ -424,6 +455,7 @@ export default function UsersPage() {
                 value={formData.employeeCode}
                 onChange={(e) => setFormData({ ...formData, employeeCode: e.target.value })}
                 placeholder="EMP-0002"
+                required
               />
             </div>
             <div className="form-group">
@@ -432,6 +464,30 @@ export default function UsersPage() {
                 className="form-control"
                 value={formData.phoneNumber}
                 onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+                required
+              />
+            </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">Address</label>
+              <input
+                className="form-control"
+                value={formData.address}
+                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                placeholder="Enter street address"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Pincode</label>
+              <input
+                className="form-control"
+                value={formData.pincode}
+                onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
+                placeholder="e.g., 600001"
+                required
               />
             </div>
           </div>

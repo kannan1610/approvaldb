@@ -9,6 +9,7 @@
 :r migrations/007_create_approval_steps.sql
 :r migrations/008_create_notifications.sql
 :r migrations/009_create_audit_logs.sql
+:r migrations/010_add_user_address_pincode.sql
 :r seeders/roles.sql
 :r seeders/permissions.sql
 :r seeders/admin.sql

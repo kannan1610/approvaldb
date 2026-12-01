@@ -6,7 +6,7 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "SELECT u.UserID, u.DepartmentID, d.DepartmentName, u.ManagerID,
                     u.FirstName, u.LastName, u.Email, u.EmployeeCode,
-                    u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt
+                    u.PhoneNumber, u.Address, u.Pincode, u.IsActive, u.CreatedAt, u.UpdatedAt
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
              WHERE u.UserID = :userId",
@@ -25,7 +25,7 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "SELECT u.UserID, u.DepartmentID, d.DepartmentName, u.ManagerID,
                     u.FirstName, u.LastName, u.Email, u.PasswordHash,
-                    u.EmployeeCode, u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt
+                    u.EmployeeCode, u.PhoneNumber, u.Address, u.Pincode, u.IsActive, u.CreatedAt, u.UpdatedAt
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
              WHERE LOWER(u.Email) = LOWER(:email)",
@@ -93,7 +93,7 @@ component accessors="true" output="false" {
         var sql = "
             SELECT u.UserID, u.DepartmentID, d.DepartmentName, u.ManagerID,
                    u.FirstName, u.LastName, u.Email, u.EmployeeCode,
-                   u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt,
+                   u.PhoneNumber, u.Address, u.Pincode, u.IsActive, u.CreatedAt, u.UpdatedAt,
                    COUNT(1) OVER() AS TotalRecords
             FROM dbo.Users u
             LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
@@ -120,12 +120,12 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "INSERT INTO dbo.Users (
                 DepartmentID, ManagerID, FirstName, LastName,
-                Email, PasswordHash, EmployeeCode, PhoneNumber, IsActive
+                Email, PasswordHash, EmployeeCode, PhoneNumber, Address, Pincode, IsActive
              )
              OUTPUT INSERTED.UserID
              VALUES (
                 :departmentId, :managerId, :firstName, :lastName,
-                :email, :passwordHash, :employeeCode, :phoneNumber, 1
+                :email, :passwordHash, :employeeCode, :phoneNumber, :address, :pincode, 1
              )",
             {
                 departmentId : {
@@ -155,6 +155,16 @@ component accessors="true" output="false" {
                     value : trim( arguments.data.phoneNumber ?: "" ),
                     cfsqltype : "cf_sql_nvarchar",
                     null : !len( trim( arguments.data.phoneNumber ?: "" ) )
+                },
+                address : {
+                    value : trim( arguments.data.address ?: "" ),
+                    cfsqltype : "cf_sql_nvarchar",
+                    null : !len( trim( arguments.data.address ?: "" ) )
+                },
+                pincode : {
+                    value : trim( arguments.data.pincode ?: "" ),
+                    cfsqltype : "cf_sql_nvarchar",
+                    null : !len( trim( arguments.data.pincode ?: "" ) )
                 }
             },
             { datasource : variables.datasource }
@@ -175,6 +185,8 @@ component accessors="true" output="false" {
                  LastName = :lastName,
                  EmployeeCode = :employeeCode,
                  PhoneNumber = :phoneNumber,
+                 Address = :address,
+                 Pincode = :pincode,
                  IsActive = :isActive,
                  UpdatedAt = SYSUTCDATETIME()
              WHERE UserID = :userId",
@@ -205,6 +217,16 @@ component accessors="true" output="false" {
                     value : trim( arguments.data.phoneNumber ?: "" ),
                     cfsqltype : "cf_sql_nvarchar",
                     null : !len( trim( arguments.data.phoneNumber ?: "" ) )
+                },
+                address : {
+                    value : trim( arguments.data.address ?: "" ),
+                    cfsqltype : "cf_sql_nvarchar",
+                    null : !len( trim( arguments.data.address ?: "" ) )
+                },
+                pincode : {
+                    value : trim( arguments.data.pincode ?: "" ),
+                    cfsqltype : "cf_sql_nvarchar",
+                    null : !len( trim( arguments.data.pincode ?: "" ) )
                 },
                 isActive : { value : arguments.data.isActive ? 1 : 0, cfsqltype : "cf_sql_bit" }
             },
@@ -376,6 +398,8 @@ component accessors="true" output="false" {
             "email" : arguments.q.Email[ arguments.row ],
             "employeeCode" : arguments.q.EmployeeCode[ arguments.row ],
             "phoneNumber" : arguments.q.PhoneNumber[ arguments.row ],
+            "address" : arguments.q.Address[ arguments.row ],
+            "pincode" : arguments.q.Pincode[ arguments.row ],
             "isActive" : arguments.q.IsActive[ arguments.row ] ? true : false,
             "createdAt" : dateTimeFormat( arguments.q.CreatedAt[ arguments.row ], "yyyy-mm-dd'T'HH:nn:ss'Z'" ),
             "updatedAt" : isDate( arguments.q.UpdatedAt[ arguments.row ] ) ? dateTimeFormat( arguments.q.UpdatedAt[ arguments.row ], "yyyy-mm-dd'T'HH:nn:ss'Z'" ) : javacast( "null", "" )
