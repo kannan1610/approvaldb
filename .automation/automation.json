@@ -1,0 +1,38 @@
+{
+  "relevantExtensions": [
+    ".cfm",
+    ".cfc",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx"
+  ],
+  "ignoredFolders": [
+    ".git",
+    ".automation",
+    ".agents",
+    "node_modules",
+    "frontend/node_modules",
+    "frontend/dist",
+    "frontend/playwright-report",
+    "frontend/test-results",
+    "frontend/tests/generated",
+    "logs",
+    "uploads",
+    "framework",
+    "database",
+    "postman"
+  ],
+  "maxDiffKB": 120,
+  "maxGeneratedTestsPerCommit": 3,
+  "runInBackground": true,
+  "lockStaleMinutes": 15,
+  "aiTimeoutSeconds": 300,
+  "runRegressionAfterGeneration": true,
+  "baseUrlEnvVar": "CF_BASE_URL",
+  "defaultBaseUrl": "http://localhost:5173",
+  "frontendDir": "frontend",
+  "generatedTestsDir": "frontend/tests/generated",
+  "regressionTestsDir": "frontend/tests/regression"
+}
+

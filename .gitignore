@@ -33,3 +33,8 @@ pnpm-debug.log*
 *.tmp
 .DS_Store
 Thumbs.db
+
+# Post-commit Playwright automation runtime artifacts
+.automation/runs/
+frontend/playwright-report/
+frontend/test-results/
