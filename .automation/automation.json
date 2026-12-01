@@ -17,6 +17,7 @@
     "frontend/playwright-report",
     "frontend/test-results",
     "frontend/tests/generated",
+    "test-reports",
     "logs",
     "uploads",
     "framework",
@@ -33,6 +34,8 @@
   "defaultBaseUrl": "http://localhost:5173",
   "frontendDir": "frontend",
   "generatedTestsDir": "frontend/tests/generated",
-  "regressionTestsDir": "frontend/tests/regression"
+  "regressionTestsDir": "frontend/tests/regression",
+  "reportsRootDir": "test-reports",
+  "openReportInBrowser": true
 }
 

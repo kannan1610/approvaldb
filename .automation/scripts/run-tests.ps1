@@ -81,6 +81,13 @@ try {
     if (-not (Test-Path $jsonResultsDest) -and (Test-Path $defaultJson)) {
         Copy-Item -Path $defaultJson -Destination $jsonResultsDest -Force
     }
+
+    $htmlReportSrc = Join-Path $FrontendDir 'playwright-report'
+    $htmlReportDest = Join-Path $RunDir "playwright-report-$Label"
+    if (Test-Path $htmlReportSrc) {
+        if (Test-Path $htmlReportDest) { Remove-Item -Path $htmlReportDest -Recurse -Force -ErrorAction SilentlyContinue }
+        Copy-Item -Path $htmlReportSrc -Destination $htmlReportDest -Recurse -Force
+    }
 } finally {
     Pop-Location
 }

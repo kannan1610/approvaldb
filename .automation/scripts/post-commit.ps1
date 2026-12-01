@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$Commit = 'HEAD',
     [switch]$Force,
@@ -325,6 +325,168 @@ $commitMessage
         }
     }
     $summaryLines | Set-Content -Path $summaryPath -Encoding UTF8
+
+    # 13. Bundle test case files & reports into root/test-reports/<commit-date>-<shortHash>/
+    $reportsRootName = if ($config.reportsRootDir) { $config.reportsRootDir } else { 'test-reports' }
+    $commitDay = try { ([DateTimeOffset]::Parse($commitDate)).ToString('yyyy-MM-dd') } catch { Get-Date -Format 'yyyy-MM-dd' }
+    $bundleDir = Join-Path (Join-Path $repoRoot $reportsRootName) "$commitDay-$shortHash"
+    New-Item -ItemType Directory -Path $bundleDir -Force | Out-Null
+
+    foreach ($artifact in @('summary.md', 'result.json', 'ai-notes.md', 'generated-output.txt', 'generated-results.json')) {
+        $srcArtifact = Join-Path $runDir $artifact
+        if (Test-Path $srcArtifact) {
+            Copy-Item -Path $srcArtifact -Destination (Join-Path $bundleDir $artifact) -Force
+        }
+    }
+
+    if ($generatedTests.Count -gt 0) {
+        $bundleTestsDir = Join-Path $bundleDir 'test-cases'
+        New-Item -ItemType Directory -Path $bundleTestsDir -Force | Out-Null
+        foreach ($relSpec in $generatedTests) {
+            $srcSpec = Join-Path $frontendPath ($relSpec -replace '/', '\')
+            if (Test-Path $srcSpec) {
+                Copy-Item -Path $srcSpec -Destination (Join-Path $bundleTestsDir (Split-Path $srcSpec -Leaf)) -Force
+            }
+        }
+    }
+
+    $pwHtmlSrc = Join-Path $runDir 'playwright-report-generated'
+    if (Test-Path $pwHtmlSrc) {
+        $pwHtmlDest = Join-Path $bundleDir 'playwright-report'
+        if (Test-Path $pwHtmlDest) { Remove-Item -Path $pwHtmlDest -Recurse -Force -ErrorAction SilentlyContinue }
+        Copy-Item -Path $pwHtmlSrc -Destination $pwHtmlDest -Recurse -Force
+    }
+
+    function Escape-Html {
+        param([string]$Text)
+        if ($null -eq $Text) { return '' }
+        return [System.Net.WebUtility]::HtmlEncode($Text)
+    }
+
+    $aiNotesText = if (Test-Path (Join-Path $runDir 'ai-notes.md')) { Get-Content -Path (Join-Path $runDir 'ai-notes.md') -Raw } else { 'No AI notes generated.' }
+
+    $doneItems = New-Object System.Collections.Generic.List[string]
+    $doneItems.Add("Analyzed <strong>$($relevantFiles.Count)</strong> relevant changed file(s): " + (($relevantFiles | ForEach-Object { "<code>$(Escape-Html $_)</code>" }) -join ', '))
+    if ($generatedTests.Count -gt 0) {
+        $doneItems.Add("Generated <strong>$($generatedTests.Count)</strong> Playwright test file(s): " + (($generatedTests | ForEach-Object { "<code>$(Escape-Html $_)</code>" }) -join ', '))
+    }
+    if ($genRunStatus) {
+        $doneItems.Add("Executed generated tests: <strong>$($genRunStatus.status)</strong> (passed=$($genRunStatus.passed), failed=$($genRunStatus.failed), skipped=$($genRunStatus.skipped), flaky=$($genRunStatus.flaky))")
+    }
+    if ($regRunStatus) {
+        $doneItems.Add("Executed regression suite: <strong>$($regRunStatus.status)</strong> (passed=$($regRunStatus.passed), failed=$($regRunStatus.failed), skipped=$($regRunStatus.skipped))")
+    }
+
+    $missingItems = New-Object System.Collections.Generic.List[string]
+    if ($aiStatusObj.status -ne 'ai-completed') {
+        $missingItems.Add("AI test generation did not complete: <code>$(Escape-Html $aiStatusObj.status)</code> — $(Escape-Html $aiStatusObj.message)")
+    }
+    if ($generatedTests.Count -eq 0) {
+        $missingItems.Add("No Playwright <code>.spec.ts</code> files were generated for this commit.")
+    }
+    if ($genRunStatus -and $genRunStatus.status -eq 'environment-unavailable') {
+        $missingItems.Add("Target environment <code>$(Escape-Html $baseUrl)</code> was unreachable, so tests did not run.")
+    }
+    if ($genRunStatus -and $genRunStatus.failed -gt 0) {
+        $missingItems.Add("<strong>$($genRunStatus.failed)</strong> generated test(s) failed — inspect the Playwright HTML report for traces and screenshots.")
+    }
+    if ($regRunStatus -and $regRunStatus.failed -gt 0) {
+        $missingItems.Add("<strong>$($regRunStatus.failed)</strong> regression test(s) failed.")
+    }
+    if (-not $regRunStatus -and $config.runRegressionAfterGeneration) {
+        $missingItems.Add("No regression specs found in <code>$(Escape-Html $config.regressionTestsDir)</code>; regression suite was skipped.")
+    }
+    if ($diffTruncated) {
+        $missingItems.Add("Git diff exceeded <code>maxDiffKB=$($config.maxDiffKB)</code> and was truncated.")
+    }
+    if ($ignoredFiles.Count -gt 0 -or $deletedFiles.Count -gt 0) {
+        $missingItems.Add("Not tested: <strong>$($ignoredFiles.Count)</strong> ignored file(s), <strong>$($deletedFiles.Count)</strong> deleted file(s).")
+    }
+    foreach ($w in $safetyWarnings) {
+        $missingItems.Add("Safety warning (uncommitted change): <code>$(Escape-Html $w)</code>")
+    }
+    if ($missingItems.Count -eq 0) {
+        $missingItems.Add("Nothing missing — all generated and configured checks completed cleanly.")
+    }
+
+    $badgeColor = switch ($finalStatus) {
+        'passed' { '#16a34a' }
+        'tests-failed' { '#dc2626' }
+        'environment-unavailable' { '#d97706' }
+        default { '#dc2626' }
+    }
+    $pwLinkHtml = if (Test-Path (Join-Path $bundleDir 'playwright-report\index.html')) {
+        '<a class="btn" href="./playwright-report/index.html" target="_blank">Open Full Playwright HTML Report</a>'
+    } else {
+        '<span class="muted">Playwright HTML report not generated for this run.</span>'
+    }
+
+    $reportHtmlPath = Join-Path $bundleDir 'index.html'
+    $htmlContent = @"
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Commit Report $commitDay-$shortHash</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 32px; background: #f8fafc; color: #0f172a; }
+    .container { max-width: 960px; margin: 0 auto; }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 20px 24px; margin-bottom: 20px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .header { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .badge { display: inline-block; padding: 6px 12px; border-radius: 999px; color: #fff; font-weight: 600; font-size: 13px; background: $badgeColor; }
+    h1 { margin: 0 0 6px; font-size: 22px; }
+    h2 { margin: 0 0 12px; font-size: 17px; }
+    ul { margin: 0; padding-left: 20px; line-height: 1.6; }
+    code { background: #f1f5f9; padding: 2px 6px; border-radius: 4px; font-size: 13px; }
+    pre { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 13px; line-height: 1.5; }
+    .btn { display: inline-block; background: #2563eb; color: #fff; text-decoration: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 14px; }
+    .muted { color: #64748b; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card header">
+      <div>
+        <h1>Post-Commit Test Report ($commitDay-$shortHash)</h1>
+        <div class="muted">Commit <code>$hash</code> &bull; Author: $(Escape-Html $author) &bull; Date: $(Escape-Html $commitDate)</div>
+      </div>
+      <span class="badge">$(Escape-Html $finalStatus)</span>
+    </div>
+
+    <div class="card">
+      <h2>What Was Done</h2>
+      <ul>
+        $(($doneItems | ForEach-Object { "<li>$_</li>" }) -join "`n        ")
+      </ul>
+      <div style="margin-top: 16px;">$pwLinkHtml</div>
+    </div>
+
+    <div class="card">
+      <h2>What Is Missing / Needs Attention</h2>
+      <ul>
+        $(($missingItems | ForEach-Object { "<li>$_</li>" }) -join "`n        ")
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>AI Notes</h2>
+      <pre>$(Escape-Html $aiNotesText)</pre>
+    </div>
+  </div>
+</body>
+</html>
+"@
+    $htmlContent | Set-Content -Path $reportHtmlPath -Encoding UTF8
+    Write-Log "Wrote report bundle to $bundleDir"
+
+    if ($config.openReportInBrowser) {
+        try {
+            Start-Process $reportHtmlPath | Out-Null
+            Write-Log "Opened report in browser: $reportHtmlPath"
+        } catch {
+            Write-Log "Failed to open report in browser: $($_.Exception.Message)"
+        }
+    }
 
     Write-Log "Completed with final status: $finalStatus"
 } finally {
