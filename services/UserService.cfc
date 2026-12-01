@@ -88,7 +88,7 @@ component accessors="true" output="false" {
     ) {
         var errors = variables.validationHelper.validateRequiredFields(
             data = arguments.body,
-            requiredFields = [ "firstName", "lastName", "email", "password", "employeeCode", "phoneNumber", "address", "pincode" ]
+            requiredFields = [ "firstName", "lastName", "email", "password", "employeeCode", "phoneNumber" ]
         );
 
         if ( structKeyExists( arguments.body, "email" ) && len( trim( arguments.body.email ) ) ) {
@@ -185,7 +185,7 @@ component accessors="true" output="false" {
 
         var errors = variables.validationHelper.validateRequiredFields(
             data = arguments.body,
-            requiredFields = [ "firstName", "lastName", "employeeCode", "phoneNumber", "address", "pincode" ]
+            requiredFields = [ "firstName", "lastName", "employeeCode", "phoneNumber" ]
         );
 
         if ( !structIsEmpty( errors ) ) {
