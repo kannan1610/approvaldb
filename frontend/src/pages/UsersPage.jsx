@@ -42,6 +42,8 @@ export default function UsersPage() {
     password: '',
     employeeCode: '',
     phoneNumber: '',
+    address: '',
+    pincode: '',
     departmentId: '1',
     isActive: true,
     roleIds: [2]
@@ -88,6 +90,8 @@ export default function UsersPage() {
       password: '',
       employeeCode: '',
       phoneNumber: '',
+      address: '',
+      pincode: '',
       departmentId: '1',
       isActive: true,
       roleIds: [2]
@@ -105,6 +109,8 @@ export default function UsersPage() {
       password: '',
       employeeCode: u.employeeCode || '',
       phoneNumber: u.phoneNumber || '',
+      address: u.address || '',
+      pincode: u.pincode || '',
       departmentId: u.departmentId ? String(u.departmentId) : '',
       isActive: Boolean(u.isActive),
       roleIds: []
@@ -140,6 +146,8 @@ export default function UsersPage() {
           lastName: formData.lastName,
           employeeCode: formData.employeeCode,
           phoneNumber: formData.phoneNumber,
+          address: formData.address,
+          pincode: formData.pincode,
           departmentId: formData.departmentId ? Number(formData.departmentId) : null,
           isActive: formData.isActive
         });
@@ -154,6 +162,8 @@ export default function UsersPage() {
           password: formData.password,
           employeeCode: formData.employeeCode,
           phoneNumber: formData.phoneNumber,
+          address: formData.address,
+          pincode: formData.pincode,
           departmentId: formData.departmentId ? Number(formData.departmentId) : null,
           roleIds: formData.roleIds.length > 0 ? formData.roleIds : [2]
         });
@@ -458,6 +468,29 @@ export default function UsersPage() {
                 className="form-control"
                 value={formData.phoneNumber}
                 onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+              />
+            </div>
+          </div>
+
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label">Address</label>
+              <input
+                className="form-control"
+                value={formData.address}
+                onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+                placeholder="Street, City"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Pincode</label>
+              <input
+                className="form-control"
+                value={formData.pincode}
+                onChange={(e) => setFormData({ ...formData, pincode: e.target.value })}
+                placeholder="560001"
+                required
               />
             </div>
           </div>

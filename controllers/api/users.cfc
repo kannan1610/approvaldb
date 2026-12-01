@@ -13,6 +13,12 @@ component accessors="true" output="false" {
         variables.fw.renderData( "json", result.payload, result.statusCode );
     }
 
+    public void function inactive( required struct rc ) {
+        variables.authorizationMiddleware.requirePermission( variables.appConstants.PERMISSIONS.USER_VIEW );
+        var result = variables.userService.listInactiveUsers( arguments.rc );
+        variables.fw.renderData( "json", result.payload, result.statusCode );
+    }
+
     public void function show( required struct rc ) {
         variables.authorizationMiddleware.requirePermission( variables.appConstants.PERMISSIONS.USER_VIEW );
         var userId = val( arguments.rc.id ?: 0 );
@@ -75,6 +81,26 @@ component accessors="true" output="false" {
         }
 
         var result = variables.userService.deactivateUser(
+            userId = userId,
+            actorUserId = request.auth.userId,
+            ipAddress = cgi.remote_addr ?: ""
+        );
+        variables.fw.renderData( "json", result.payload, result.statusCode );
+    }
+
+    public void function hardDelete( required struct rc ) {
+        variables.authorizationMiddleware.requirePermission( variables.appConstants.PERMISSIONS.USER_UPDATE );
+        var userId = val( arguments.rc.id ?: 0 );
+        if ( userId <= 0 ) {
+            variables.fw.renderData(
+                "json",
+                variables.responseHandler.buildError( message = "Invalid user ID" ),
+                400
+            );
+            return;
+        }
+
+        var result = variables.userService.hardDeleteUser(
             userId = userId,
             actorUserId = request.auth.userId,
             ipAddress = cgi.remote_addr ?: ""

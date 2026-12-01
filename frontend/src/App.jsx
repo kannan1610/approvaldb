@@ -11,6 +11,7 @@ import RequestsPage from './pages/RequestsPage';
 import ApprovalsPage from './pages/ApprovalsPage';
 import WorkflowsPage from './pages/WorkflowsPage';
 import ReportsPage from './pages/ReportsPage';
+import InactiveUsersPage from './pages/InactiveUsersPage';
 
 export default function App() {
   return (
@@ -60,6 +61,14 @@ export default function App() {
               }
             />
             <Route path="reports" element={<ReportsPage />} />
+            <Route
+              path="inactive-users"
+              element={
+                <ProtectedRoute permission="USER_VIEW">
+                  <InactiveUsersPage />
+                </ProtectedRoute>
+              }
+            />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />
