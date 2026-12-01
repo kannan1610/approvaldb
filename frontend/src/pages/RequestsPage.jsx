@@ -1,9 +1,21 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Search, XCircle, AlertCircle } from 'lucide-react';
 import { requestsApi } from '../api/requests';
 import { useAuth } from '../context/AuthContext';
 import Modal from '../components/Modal';
 import StatusBadge from '../components/StatusBadge';
+import DataTable from '../components/DataTable';
+import MultiSelect from '../components/MultiSelect';
+import { confirmAction } from '../utils/swal';
+import { notifyError, notifySuccess } from '../utils/toast';
+
+const STATUS_OPTIONS = [
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'APPROVED', label: 'Approved' },
+  { value: 'REJECTED', label: 'Rejected' },
+  { value: 'RETURNED', label: 'Returned' },
+  { value: 'CANCELLED', label: 'Cancelled' }
+];
 
 export default function RequestsPage() {
   const { user, hasPermission, hasRole } = useAuth();
@@ -11,7 +23,7 @@ export default function RequestsPage() {
   const [workflows, setWorkflows] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, totalRecords: 0, totalPages: 0 });
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [selectedStatuses, setSelectedStatuses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -27,20 +39,23 @@ export default function RequestsPage() {
     setLoading(true);
     setError('');
     try {
+      const singleStatus = selectedStatuses.length === 1 ? selectedStatuses[0] : '';
       const res = await requestsApi.list({
         page,
         limit: 10,
         search: search.trim(),
-        status: statusFilter
+        status: singleStatus
       });
       setRequests(res.data || []);
       setPagination(res.pagination || { page: 1, limit: 10, totalRecords: 0, totalPages: 0 });
     } catch (err) {
-      setError(err.message || 'Failed to load requests');
+      const msg = err.message || 'Failed to load requests';
+      setError(msg);
+      notifyError(msg);
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter]);
+  }, [search, selectedStatuses]);
 
   useEffect(() => {
     fetchRequests(1);
@@ -60,6 +75,12 @@ export default function RequestsPage() {
         // Handled when user opens modal or requests fail
       });
   }, []);
+
+  const filteredRequests = useMemo(() => {
+    if (selectedStatuses.length <= 1) return requests;
+    const allowed = new Set(selectedStatuses);
+    return requests.filter((r) => allowed.has(r.requestStatus));
+  }, [requests, selectedStatuses]);
 
   const openModal = () => {
     setFormError('');
@@ -86,30 +107,116 @@ export default function RequestsPage() {
           submittedFrom: 'web-ui'
         }
       });
-      setNotice(`Submitted ${res.data?.requestNumber || 'request'} successfully`);
+      const msg = `Submitted ${res.data?.requestNumber || 'request'} successfully`;
+      setNotice(msg);
+      notifySuccess(msg);
       setModalOpen(false);
       fetchRequests(1);
     } catch (err) {
       const detail = err.errors && Object.keys(err.errors).length
         ? Object.values(err.errors).join(', ')
         : err.message;
-      setFormError(detail || 'Failed to submit request');
+      const msg = detail || 'Failed to submit request';
+      setFormError(msg);
+      notifyError(msg);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleCancel = async (req) => {
-    if (!window.confirm(`Cancel request ${req.requestNumber}?`)) return;
+  const handleCancel = useCallback(async (req) => {
+    const confirmed = await confirmAction({
+      title: `Cancel ${req.requestNumber}?`,
+      text: `Are you sure you want to cancel "${req.requestTitle}"? This action cannot be undone.`,
+      confirmText: 'Yes, Cancel Request',
+      cancelText: 'Keep Request',
+      icon: 'warning',
+      confirmVariant: 'danger'
+    });
+    if (!confirmed) return;
+
     setError('');
     try {
       await requestsApi.cancel(req.requestId);
-      setNotice(`Cancelled ${req.requestNumber}`);
+      const msg = `Cancelled ${req.requestNumber}`;
+      setNotice(msg);
+      notifySuccess(msg);
       fetchRequests(pagination.page);
     } catch (err) {
-      setError(err.message || 'Failed to cancel request');
+      const msg = err.message || 'Failed to cancel request';
+      setError(msg);
+      notifyError(msg);
     }
-  };
+  }, [fetchRequests, pagination.page]);
+
+  const columns = useMemo(
+    () => [
+      {
+        accessorKey: 'requestNumber',
+        header: 'Request #',
+        cell: (info) => <span style={{ fontWeight: 600 }}>{info.getValue()}</span>
+      },
+      {
+        accessorKey: 'requestTitle',
+        header: 'Title'
+      },
+      {
+        accessorKey: 'workflowName',
+        header: 'Workflow'
+      },
+      {
+        accessorKey: 'submittedByName',
+        header: 'Submitted By'
+      },
+      {
+        accessorKey: 'currentStepName',
+        header: 'Current Step',
+        cell: ({ row }) => {
+          const r = row.original;
+          return r.currentStepName ? `${r.currentStepName} (${r.currentStepOrder}/${r.totalSteps})` : '—';
+        }
+      },
+      {
+        accessorKey: 'requestStatus',
+        header: 'Status',
+        cell: (info) => <StatusBadge status={info.getValue()} />
+      },
+      {
+        accessorKey: 'submittedAt',
+        header: 'Submitted',
+        cell: (info) => (
+          <span style={{ color: 'var(--text-muted)' }}>
+            {info.getValue() ? String(info.getValue()).slice(0, 10) : '—'}
+          </span>
+        )
+      },
+      {
+        id: 'actions',
+        header: 'Actions',
+        enableSorting: false,
+        meta: { align: 'right' },
+        cell: ({ row }) => {
+          const r = row.original;
+          const canCancel =
+            r.requestStatus === 'PENDING' &&
+            hasPermission('REQUEST_CANCEL') &&
+            (r.submittedBy === user?.userId || hasRole('Admin'));
+
+          return canCancel ? (
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              onClick={() => handleCancel(r)}
+              title="Cancel request"
+            >
+              <XCircle size={14} /> Cancel
+            </button>
+          ) : null;
+        }
+      }
+    ],
+    [handleCancel, hasPermission, hasRole, user?.userId]
+  );
 
   return (
     <div>
@@ -119,10 +226,12 @@ export default function RequestsPage() {
           <p className="page-subtitle">Submit and track leave, purchase, expense, and IT access requests.</p>
         </div>
         {hasPermission('REQUEST_CREATE') && (
-          <button type="button" className="btn btn-primary" onClick={openModal}>
-            <Plus size={16} />
-            <span>New Request</span>
-          </button>
+          <div className="page-header-actions">
+            <button type="button" className="btn btn-primary" onClick={openModal}>
+              <Plus size={16} />
+              <span>New Request</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -140,126 +249,41 @@ export default function RequestsPage() {
       )}
 
       <div className="card">
-        <div className="toolbar">
-          <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: 360 }}>
-            <Search size={16} style={{ position: 'absolute', left: 11, top: 11, color: 'var(--text-muted)' }} />
-            <input
-              type="text"
-              className="form-control"
-              style={{ paddingLeft: 34 }}
-              placeholder="Search request #, title, workflow..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+        <DataTable
+          columns={columns}
+          data={filteredRequests}
+          loading={loading}
+          loadingMessage="Loading requests..."
+          emptyMessage='No requests found. Click "New Request" to submit one.'
+          pagination={pagination}
+          onPageChange={fetchRequests}
+          getRowId={(row) => String(row.requestId)}
+          toolbar={
+            <div className="toolbar">
+              <div className="toolbar-search">
+                <Search size={16} style={{ position: 'absolute', left: 11, top: 11, color: 'var(--text-muted)' }} />
+                <input
+                  type="text"
+                  className="form-control"
+                  style={{ paddingLeft: 34 }}
+                  placeholder="Search request #, title, workflow..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
 
-          <select
-            className="form-control"
-            style={{ width: 170 }}
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="">All Statuses</option>
-            <option value="PENDING">Pending</option>
-            <option value="APPROVED">Approved</option>
-            <option value="REJECTED">Rejected</option>
-            <option value="RETURNED">Returned</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
-        </div>
-
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Request #</th>
-                <th>Title</th>
-                <th>Workflow</th>
-                <th>Submitted By</th>
-                <th>Current Step</th>
-                <th>Status</th>
-                <th>Submitted</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
-                    Loading requests...
-                  </td>
-                </tr>
-              ) : requests.length === 0 ? (
-                <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
-                    No requests found. Click "New Request" to submit one.
-                  </td>
-                </tr>
-              ) : (
-                requests.map((r) => {
-                  const canCancel =
-                    r.requestStatus === 'PENDING' &&
-                    hasPermission('REQUEST_CANCEL') &&
-                    (r.submittedBy === user?.userId || hasRole('Admin'));
-
-                  return (
-                    <tr key={r.requestId}>
-                      <td style={{ fontWeight: 600 }}>{r.requestNumber}</td>
-                      <td>{r.requestTitle}</td>
-                      <td>{r.workflowName}</td>
-                      <td>{r.submittedByName}</td>
-                      <td>
-                        {r.currentStepName
-                          ? `${r.currentStepName} (${r.currentStepOrder}/${r.totalSteps})`
-                          : '—'}
-                      </td>
-                      <td><StatusBadge status={r.requestStatus} /></td>
-                      <td style={{ color: 'var(--text-muted)' }}>
-                        {r.submittedAt ? r.submittedAt.slice(0, 10) : '—'}
-                      </td>
-                      <td style={{ textAlign: 'right' }}>
-                        {canCancel && (
-                          <button
-                            type="button"
-                            className="btn btn-danger btn-sm"
-                            onClick={() => handleCancel(r)}
-                            title="Cancel request"
-                          >
-                            <XCircle size={14} /> Cancel
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="pagination">
-          <span>
-            Showing page {pagination.page} of {Math.max(pagination.totalPages, 1)} ({pagination.totalRecords} total)
-          </span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={pagination.page <= 1}
-              onClick={() => fetchRequests(pagination.page - 1)}
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={pagination.page >= pagination.totalPages}
-              onClick={() => fetchRequests(pagination.page + 1)}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+              <div className="toolbar-filter">
+                <MultiSelect
+                  options={STATUS_OPTIONS}
+                  value={selectedStatuses}
+                  onChange={setSelectedStatuses}
+                  placeholder="Filter by status..."
+                  ariaLabel="Filter requests by status"
+                />
+              </div>
+            </div>
+          }
+        />
       </div>
 
       <Modal
@@ -303,24 +327,27 @@ export default function RequestsPage() {
               )}
             </select>
           </div>
+
           <div className="form-group">
             <label className="form-label">Request Title</label>
             <input
+              type="text"
               className="form-control"
               value={requestTitle}
               onChange={(e) => setRequestTitle(e.target.value)}
-              placeholder="e.g., Annual Leave Dec 10-12"
+              placeholder="e.g., Annual Leave — 3 Days"
               required
             />
           </div>
+
           <div className="form-group">
-            <label className="form-label">Details / Justification</label>
+            <label className="form-label">Description / Justification</label>
             <textarea
               className="form-control"
               rows={3}
               value={requestDescription}
               onChange={(e) => setRequestDescription(e.target.value)}
-              placeholder="Provide supporting details..."
+              placeholder="Provide details for approvers..."
             />
           </div>
         </form>

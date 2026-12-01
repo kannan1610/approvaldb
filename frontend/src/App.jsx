@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
@@ -14,6 +15,26 @@ import ReportsPage from './pages/ReportsPage';
 export default function App() {
   return (
     <AuthProvider>
+      <Toaster
+        position="top-right"
+        toastOptions={{
+          duration: 3500,
+          style: {
+            borderRadius: '10px',
+            background: '#0f172a',
+            color: '#f8fafc',
+            fontSize: '0.875rem',
+            padding: '10px 14px',
+            boxShadow: '0 10px 25px rgba(15, 23, 42, 0.2)'
+          },
+          success: {
+            iconTheme: { primary: '#22c55e', secondary: '#0f172a' }
+          },
+          error: {
+            iconTheme: { primary: '#ef4444', secondary: '#0f172a' }
+          }
+        }}
+      />
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<LoginPage />} />

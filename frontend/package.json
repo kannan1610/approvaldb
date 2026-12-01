@@ -9,10 +9,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tanstack/react-table": "^8.21.3",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0"
+    "react-hot-toast": "^2.6.1",
+    "react-router-dom": "^6.28.0",
+    "react-select": "^5.10.2",
+    "recharts": "^3.11.3",
+    "sweetalert2": "^11.26.26"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   FileText,
@@ -9,15 +9,20 @@ import {
   BarChart3,
   LogOut,
   ShieldCheck,
-  Activity
+  Activity,
+  Menu,
+  X
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authApi } from '../api/auth';
+import { notifyInfo } from '../utils/toast';
 
 export default function Layout() {
   const { user, logout, hasPermission } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [apiHealthy, setApiHealthy] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     authApi
@@ -26,8 +31,14 @@ export default function Layout() {
       .catch(() => setApiHealthy(false));
   }, []);
 
+  // Close mobile/tablet drawer on route change
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname]);
+
   const handleLogout = async () => {
     await logout();
+    notifyInfo('Signed out');
     navigate('/login');
   };
 
@@ -35,10 +46,28 @@ export default function Layout() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
+      {mobileMenuOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside className={`sidebar${mobileMenuOpen ? ' open' : ''}`} aria-label="Main navigation">
         <div className="sidebar-header">
-          <ShieldCheck size={22} color="#60a5fa" />
-          <span>FlowApprove</span>
+          <div className="sidebar-brand">
+            <ShieldCheck size={22} color="#60a5fa" />
+            <span>FlowApprove</span>
+          </div>
+          <button
+            type="button"
+            className="sidebar-close-btn"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Close navigation menu"
+          >
+            <X size={18} />
+          </button>
         </div>
 
         <nav className="sidebar-nav">
@@ -85,12 +114,25 @@ export default function Layout() {
 
       <div className="main-area">
         <header className="topbar">
-          <div style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-            Workflow Approval Management System
+          <div className="topbar-left">
+            <button
+              type="button"
+              className="menu-toggle-btn"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label="Toggle navigation menu"
+              aria-expanded={mobileMenuOpen}
+            >
+              <Menu size={20} />
+            </button>
+            <div className="topbar-brand-mobile">
+              <ShieldCheck size={18} color="var(--primary)" />
+              <span>FlowApprove</span>
+            </div>
+            <div className="topbar-title">Workflow Approval Management System</div>
           </div>
 
           <div className="topbar-right">
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div className="topbar-roles">
               {(user?.roles || []).map((role) => (
                 <span key={role} className="badge badge-info">
                   {role}
@@ -100,15 +142,15 @@ export default function Layout() {
 
             <div className="user-chip">
               <div className="user-avatar">{initials}</div>
-              <div>
-                <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+              <div className="user-meta">
+                <div className="user-name">
                   {user?.firstName} {user?.lastName}
                 </div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{user?.email}</div>
+                <div className="user-email">{user?.email}</div>
               </div>
             </div>
 
-            <button type="button" className="btn btn-secondary btn-sm" onClick={handleLogout}>
+            <button type="button" className="btn btn-secondary btn-sm logout-btn" onClick={handleLogout}>
               <LogOut size={15} />
               <span>Logout</span>
             </button>

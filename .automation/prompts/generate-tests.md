@@ -6,6 +6,7 @@ You are generating automated Playwright E2E tests for a recent commit in the **W
 
 1. Read `.agents/skills/project-repo/SKILL.md` for architecture, auth, and Playwright conventions.
 2. Read `.agents/skills/project-routes/SKILL.md` for frontend routes, API endpoints, UI selectors, and the changed-file-to-route impact mapping.
+3. Read `.agents/skills/ui-breakpoint-testing/SKILL.md` for breakpoint-level responsive testing across all device tiers, UI element layout/overflow checks, and package/plugin testing (`SweetAlert2`/`swal`, `DataTable`, `MultiSelect`, `react-hot-toast`, `Recharts`).
 
 ## Instructions
 
@@ -16,7 +17,8 @@ You are generating automated Playwright E2E tests for a recent commit in the **W
 4. Using `@playwright/test` (`import { test, expect } from '@playwright/test';`), write focused `.spec.ts` files into `frontend/tests/generated/` starting with the required prefix (`gen-<short>-<feature>.spec.ts`), staying within the test limit.
    - Use relative routes (`await page.goto('/login')`, `await page.goto('/requests')`) so `baseURL` from `frontend/playwright.config.js` is used.
    - For protected routes, sign in via `/login` (`#email`, `#password`, `button[type="submit"]`) using the dev credentials from `project-repo/SKILL.md` before navigating.
-   - Use stable selectors from `project-routes/SKILL.md` and the actual source components.
+   - Use stable selectors from `project-routes/SKILL.md`, `ui-breakpoint-testing/SKILL.md`, and the actual source components.
+   - When frontend pages, components, styles, or UI packages (`sweetalert2`, `@tanstack/react-table` `DataTable`, `react-select` `MultiSelect`, `react-hot-toast`, `recharts`) are affected, include breakpoint-level checks across desktop (`1366x800`), tablet (`768x1024`), mobile (`390x844`), and small-mobile (`320x568`) viewports, horizontal overflow/element containment checks, and plugin-specific assertions per `ui-breakpoint-testing/SKILL.md`.
 5. Write a brief summary of what changed, which routes you targeted, and which test files you created (or why no tests were needed) to `ai-notes.md` in the run folder specified below.
 
 ## Guardrails

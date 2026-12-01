@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Info, GitBranch } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
+import MultiSelect from '../components/MultiSelect';
 
 const WORKFLOWS = [
   {
@@ -26,13 +27,35 @@ const WORKFLOWS = [
   }
 ];
 
+const WORKFLOW_STATUS_OPTIONS = [
+  { value: 'PUBLISHED', label: 'Published' },
+  { value: 'DRAFT', label: 'Draft' }
+];
+
 export default function WorkflowsPage() {
+  const [selectedStatuses, setSelectedStatuses] = useState([]);
+
+  const filteredWorkflows = useMemo(() => {
+    if (selectedStatuses.length === 0) return WORKFLOWS;
+    const allowed = new Set(selectedStatuses);
+    return WORKFLOWS.filter((wf) => allowed.has(wf.status));
+  }, [selectedStatuses]);
+
   return (
     <div>
       <div className="page-header">
         <div>
           <h1 className="page-title">Workflows</h1>
           <p className="page-subtitle">Configure versioned approval workflows and multi-level step routing.</p>
+        </div>
+        <div className="toolbar-filter" style={{ minWidth: 220 }}>
+          <MultiSelect
+            options={WORKFLOW_STATUS_OPTIONS}
+            value={selectedStatuses}
+            onChange={setSelectedStatuses}
+            placeholder="Filter by status..."
+            ariaLabel="Filter workflows by status"
+          />
         </div>
       </div>
 
@@ -45,10 +68,10 @@ export default function WorkflowsPage() {
       </div>
 
       <div style={{ display: 'grid', gap: 16 }}>
-        {WORKFLOWS.map((wf) => (
+        {filteredWorkflows.map((wf) => (
           <div key={wf.code} className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className="card-header-row" style={{ marginBottom: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <GitBranch size={18} color="var(--primary)" />
                 <span style={{ fontWeight: 700, fontSize: '1.05rem' }}>{wf.name}</span>
                 <span className="badge badge-muted">{wf.code}</span>

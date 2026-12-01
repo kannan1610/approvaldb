@@ -5,7 +5,8 @@
     ".js",
     ".jsx",
     ".ts",
-    ".tsx"
+    ".tsx",
+    ".css"
   ],
   "ignoredFolders": [
     ".git",

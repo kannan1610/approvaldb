@@ -1,9 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus, Search, Edit2, Shield, UserX, AlertCircle } from 'lucide-react';
 import { usersApi } from '../api/users';
 import { useAuth } from '../context/AuthContext';
 import Modal from '../components/Modal';
 import StatusBadge from '../components/StatusBadge';
+import DataTable from '../components/DataTable';
+import MultiSelect from '../components/MultiSelect';
+import { confirmAction } from '../utils/swal';
+import { notifyError, notifySuccess } from '../utils/toast';
 
 const AVAILABLE_ROLES = [
   { roleId: 1, roleName: 'Admin' },
@@ -12,6 +16,11 @@ const AVAILABLE_ROLES = [
   { roleId: 4, roleName: 'HR' },
   { roleId: 5, roleName: 'Finance' }
 ];
+
+const ROLE_OPTIONS = AVAILABLE_ROLES.map((r) => ({
+  value: r.roleId,
+  label: r.roleName
+}));
 
 export default function UsersPage() {
   const { user: currentUser, hasPermission } = useAuth();
@@ -58,7 +67,9 @@ export default function UsersPage() {
       setUsers(res.data || []);
       setPagination(res.pagination || { page: 1, limit: 10, totalRecords: 0, totalPages: 0 });
     } catch (err) {
-      setError(err.message || 'Failed to load users');
+      const msg = err.message || 'Failed to load users';
+      setError(msg);
+      notifyError(msg);
     } finally {
       setLoading(false);
     }
@@ -85,7 +96,7 @@ export default function UsersPage() {
     setFormOpen(true);
   };
 
-  const openEditModal = async (u) => {
+  const openEditModal = useCallback(async (u) => {
     setEditingUser(u);
     setFormData({
       firstName: u.firstName || '',
@@ -100,9 +111,9 @@ export default function UsersPage() {
     });
     setFormError('');
     setFormOpen(true);
-  };
+  }, []);
 
-  const openRolesModal = async (u) => {
+  const openRolesModal = useCallback(async (u) => {
     setFormError('');
     try {
       const res = await usersApi.get(u.userId);
@@ -111,9 +122,11 @@ export default function UsersPage() {
       setSelectedRoleIds((userDetail.roles || []).map((r) => r.roleId));
       setRolesOpen(true);
     } catch (err) {
-      setError(err.message || 'Failed to load user roles');
+      const msg = err.message || 'Failed to load user roles';
+      setError(msg);
+      notifyError(msg);
     }
-  };
+  }, []);
 
   const handleSaveUser = async (e) => {
     e.preventDefault();
@@ -130,7 +143,9 @@ export default function UsersPage() {
           departmentId: formData.departmentId ? Number(formData.departmentId) : null,
           isActive: formData.isActive
         });
-        setNotice(`Updated user ${formData.firstName} ${formData.lastName}`);
+        const msg = `Updated user ${formData.firstName} ${formData.lastName}`;
+        setNotice(msg);
+        notifySuccess(msg);
       } else {
         await usersApi.create({
           firstName: formData.firstName,
@@ -140,9 +155,11 @@ export default function UsersPage() {
           employeeCode: formData.employeeCode,
           phoneNumber: formData.phoneNumber,
           departmentId: formData.departmentId ? Number(formData.departmentId) : null,
-          roleIds: formData.roleIds
+          roleIds: formData.roleIds.length > 0 ? formData.roleIds : [2]
         });
-        setNotice(`Created user ${formData.email}`);
+        const msg = `Created user ${formData.email}`;
+        setNotice(msg);
+        notifySuccess(msg);
       }
       setFormOpen(false);
       fetchUsers(pagination.page);
@@ -150,7 +167,9 @@ export default function UsersPage() {
       const detail = err.errors && Object.keys(err.errors).length
         ? Object.values(err.errors).join(', ')
         : err.message;
-      setFormError(detail || 'Failed to save user');
+      const msg = detail || 'Failed to save user';
+      setFormError(msg);
+      notifyError(msg);
     } finally {
       setSaving(false);
     }
@@ -167,33 +186,118 @@ export default function UsersPage() {
     setFormError('');
     try {
       await usersApi.assignRoles(roleTargetUser.userId, selectedRoleIds);
-      setNotice(`Updated roles for ${roleTargetUser.firstName}`);
+      const msg = `Updated roles for ${roleTargetUser.firstName}`;
+      setNotice(msg);
+      notifySuccess(msg);
       setRolesOpen(false);
       fetchUsers(pagination.page);
     } catch (err) {
-      setFormError(err.message || 'Failed to assign roles');
+      const msg = err.message || 'Failed to assign roles';
+      setFormError(msg);
+      notifyError(msg);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDeactivate = async (u) => {
-    if (!window.confirm(`Deactivate user ${u.email}?`)) return;
+  const handleDeactivate = useCallback(async (u) => {
+    const confirmed = await confirmAction({
+      title: `Deactivate ${u.firstName} ${u.lastName}?`,
+      text: `User ${u.email} will lose access until reactivated.`,
+      confirmText: 'Deactivate',
+      cancelText: 'Cancel',
+      icon: 'warning',
+      confirmVariant: 'danger'
+    });
+    if (!confirmed) return;
+
     setError('');
     try {
       await usersApi.deactivate(u.userId);
-      setNotice(`Deactivated ${u.email}`);
+      const msg = `Deactivated ${u.email}`;
+      setNotice(msg);
+      notifySuccess(msg);
       fetchUsers(pagination.page);
     } catch (err) {
-      setError(err.message || 'Failed to deactivate user');
+      const msg = err.message || 'Failed to deactivate user';
+      setError(msg);
+      notifyError(msg);
     }
-  };
+  }, [fetchUsers, pagination.page]);
 
-  const toggleRole = (roleId) => {
-    setSelectedRoleIds((prev) =>
-      prev.includes(roleId) ? prev.filter((id) => id !== roleId) : [...prev, roleId]
-    );
-  };
+  const columns = useMemo(
+    () => [
+      {
+        id: 'fullName',
+        header: 'Employee',
+        accessorFn: (row) => `${row.firstName || ''} ${row.lastName || ''}`.trim(),
+        cell: (info) => <span style={{ fontWeight: 600 }}>{info.getValue()}</span>
+      },
+      {
+        accessorKey: 'email',
+        header: 'Email'
+      },
+      {
+        accessorKey: 'employeeCode',
+        header: 'Code',
+        cell: (info) => info.getValue() || '—'
+      },
+      {
+        accessorKey: 'departmentName',
+        header: 'Department',
+        cell: (info) => info.getValue() || '—'
+      },
+      {
+        accessorKey: 'isActive',
+        header: 'Status',
+        cell: (info) => <StatusBadge status={info.getValue() ? 'ACTIVE' : 'INACTIVE'} />
+      },
+      {
+        id: 'actions',
+        header: 'Actions',
+        enableSorting: false,
+        meta: { align: 'right' },
+        cell: ({ row }) => {
+          const u = row.original;
+          return (
+            <div style={{ display: 'inline-flex', gap: 6 }}>
+              {hasPermission('USER_UPDATE') && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => openEditModal(u)}
+                    title="Edit user"
+                  >
+                    <Edit2 size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => openRolesModal(u)}
+                    title="Assign roles"
+                  >
+                    <Shield size={14} />
+                  </button>
+                  {u.isActive && u.userId !== currentUser?.userId && (
+                    <button
+                      type="button"
+                      className="btn btn-danger btn-sm"
+                      onClick={() => handleDeactivate(u)}
+                      title="Deactivate user"
+                    >
+                      <UserX size={14} />
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          );
+        }
+      }
+    ],
+    [currentUser?.userId, handleDeactivate, hasPermission, openEditModal, openRolesModal]
+  );
 
   return (
     <div>
@@ -203,10 +307,12 @@ export default function UsersPage() {
           <p className="page-subtitle">Manage organization users, account status, and RBAC role assignments.</p>
         </div>
         {hasPermission('USER_CREATE') && (
-          <button type="button" className="btn btn-primary" onClick={openCreateModal}>
-            <Plus size={16} />
-            <span>New User</span>
-          </button>
+          <div className="page-header-actions">
+            <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+              <Plus size={16} />
+              <span>New User</span>
+            </button>
+          </div>
         )}
       </div>
 
@@ -224,132 +330,42 @@ export default function UsersPage() {
       )}
 
       <div className="card">
-        <div className="toolbar">
-          <div style={{ position: 'relative', flex: '1 1 260px', maxWidth: 360 }}>
-            <Search size={16} style={{ position: 'absolute', left: 11, top: 11, color: 'var(--text-muted)' }} />
-            <input
-              type="text"
-              className="form-control"
-              style={{ paddingLeft: 34 }}
-              placeholder="Search name, email, employee code..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+        <DataTable
+          columns={columns}
+          data={users}
+          loading={loading}
+          loadingMessage="Loading users..."
+          emptyMessage="No users found."
+          pagination={pagination}
+          onPageChange={fetchUsers}
+          getRowId={(row) => String(row.userId)}
+          toolbar={
+            <div className="toolbar">
+              <div className="toolbar-search">
+                <Search size={16} style={{ position: 'absolute', left: 11, top: 11, color: 'var(--text-muted)' }} />
+                <input
+                  type="text"
+                  className="form-control"
+                  style={{ paddingLeft: 34 }}
+                  placeholder="Search name, email, employee code..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
 
-          <select
-            className="form-control"
-            style={{ width: 160 }}
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="">All Statuses</option>
-            <option value="true">Active</option>
-            <option value="false">Inactive</option>
-          </select>
-        </div>
-
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Employee</th>
-                <th>Email</th>
-                <th>Code</th>
-                <th>Department</th>
-                <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
-                    Loading users...
-                  </td>
-                </tr>
-              ) : users.length === 0 ? (
-                <tr>
-                  <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 28 }}>
-                    No users found.
-                  </td>
-                </tr>
-              ) : (
-                users.map((u) => (
-                  <tr key={u.userId}>
-                    <td style={{ fontWeight: 600 }}>
-                      {u.firstName} {u.lastName}
-                    </td>
-                    <td>{u.email}</td>
-                    <td>{u.employeeCode || '—'}</td>
-                    <td>{u.departmentName || '—'}</td>
-                    <td>
-                      <StatusBadge status={u.isActive ? 'ACTIVE' : 'INACTIVE'} />
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <div style={{ display: 'inline-flex', gap: 6 }}>
-                        {hasPermission('USER_UPDATE') && (
-                          <>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => openEditModal(u)}
-                              title="Edit user"
-                            >
-                              <Edit2 size={14} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => openRolesModal(u)}
-                              title="Assign roles"
-                            >
-                              <Shield size={14} />
-                            </button>
-                            {u.isActive && u.userId !== currentUser?.userId && (
-                              <button
-                                type="button"
-                                className="btn btn-danger btn-sm"
-                                onClick={() => handleDeactivate(u)}
-                                title="Deactivate user"
-                              >
-                                <UserX size={14} />
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="pagination">
-          <span>
-            Showing page {pagination.page} of {Math.max(pagination.totalPages, 1)} ({pagination.totalRecords} total)
-          </span>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={pagination.page <= 1}
-              onClick={() => fetchUsers(pagination.page - 1)}
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={pagination.page >= pagination.totalPages}
-              onClick={() => fetchUsers(pagination.page + 1)}
-            >
-              Next
-            </button>
-          </div>
-        </div>
+              <select
+                className="form-control"
+                style={{ width: 170 }}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+              >
+                <option value="">All Statuses</option>
+                <option value="true">Active</option>
+                <option value="false">Inactive</option>
+              </select>
+            </div>
+          }
+        />
       </div>
 
       {/* Create / Edit User Modal */}
@@ -413,6 +429,16 @@ export default function UsersPage() {
                   required
                 />
               </div>
+              <div className="form-group">
+                <label className="form-label">Roles</label>
+                <MultiSelect
+                  options={ROLE_OPTIONS}
+                  value={formData.roleIds}
+                  onChange={(roleIds) => setFormData({ ...formData, roleIds })}
+                  placeholder="Select roles..."
+                  ariaLabel="Assign initial roles"
+                />
+              </div>
             </>
           )}
 
@@ -468,28 +494,15 @@ export default function UsersPage() {
         }
       >
         {formError && <div className="alert alert-error">{formError}</div>}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {AVAILABLE_ROLES.map((role) => (
-            <label
-              key={role.roleId}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '10px 12px',
-                border: '1px solid var(--border)',
-                borderRadius: 8,
-                cursor: 'pointer'
-              }}
-            >
-              <input
-                type="checkbox"
-                checked={selectedRoleIds.includes(role.roleId)}
-                onChange={() => toggleRole(role.roleId)}
-              />
-              <span style={{ fontWeight: 600 }}>{role.roleName}</span>
-            </label>
-          ))}
+        <div className="form-group">
+          <label className="form-label">Select Roles</label>
+          <MultiSelect
+            options={ROLE_OPTIONS}
+            value={selectedRoleIds}
+            onChange={setSelectedRoleIds}
+            placeholder="Select one or more roles..."
+            ariaLabel="Assign user roles"
+          />
         </div>
       </Modal>
     </div>

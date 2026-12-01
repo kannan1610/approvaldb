@@ -2,12 +2,13 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldCheck, LogIn, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { notifyError, notifySuccess } from '../utils/toast';
 
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('admin@workflow.local');
-  const [password, setPassword] = useState('Admin@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -18,9 +19,12 @@ export default function LoginPage() {
 
     try {
       await login(email, password);
+      notifySuccess('Signed in successfully');
       navigate('/', { replace: true });
     } catch (err) {
-      setError(err.message || 'Unable to sign in');
+      const msg = err.message || 'Unable to sign in';
+      setError(msg);
+      notifyError(msg);
     } finally {
       setSubmitting(false);
     }
@@ -83,10 +87,6 @@ export default function LoginPage() {
             <span>{submitting ? 'Signing in...' : 'Sign In'}</span>
           </button>
         </form>
-
-        <div style={{ marginTop: 18, fontSize: '0.8rem', color: 'var(--text-muted)', textAlign: 'center' }}>
-          Default Admin: <code>admin@workflow.local</code> / <code>Admin@123</code>
-        </div>
       </div>
     </div>
   );
