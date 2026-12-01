@@ -138,7 +138,7 @@ export default function ApprovalsPage() {
         cell: ({ row }) => {
           const t = row.original;
           return (
-            <div style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+            <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'flex-end' }}>
               <button
                 type="button"
                 className="btn btn-success btn-sm"
