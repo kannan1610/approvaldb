@@ -12,6 +12,8 @@ variables.apiRoutes = [
     { "$GET/api/v1/auth/me" : "/auth/me" },
 
     // User Management APIs (specific/parameterized routes before collection root)
+    { "$GET/api/v1/users/inactive" : "/users/inactive" },
+    { "$DELETE/api/v1/users/:id/permanent" : "/users/hardDelete/id/:id" },
     { "$PUT/api/v1/users/:id/roles" : "/users/assignRoles/id/:id" },
     { "$GET/api/v1/users/:id" : "/users/show/id/:id" },
     { "$PUT/api/v1/users/:id" : "/users/update/id/:id" },

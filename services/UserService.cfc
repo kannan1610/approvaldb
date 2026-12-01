@@ -35,6 +35,32 @@ component accessors="true" output="false" {
         };
     }
 
+    public struct function listInactiveUsers( required struct rc ) {
+        var paging = variables.validationHelper.parsePagination(
+            rc = arguments.rc,
+            defaultLimit = variables.appConstants.DEFAULT_LIMIT,
+            maxLimit = variables.appConstants.MAX_LIMIT
+        );
+
+        var result = variables.userModel.listInactiveUsers(
+            page = paging.page,
+            limit = paging.limit,
+            search = arguments.rc.search ?: "",
+            departmentId = val( arguments.rc.departmentId ?: 0 )
+        );
+
+        return {
+            "statusCode" : 200,
+            "payload" : variables.responseHandler.buildPaginated(
+                data = result.rows,
+                page = paging.page,
+                limit = paging.limit,
+                totalRecords = result.totalRecords,
+                message = "Inactive users retrieved successfully"
+            )
+        };
+    }
+
     public struct function getUser( required numeric userId ) {
         var user = variables.userModel.findById( arguments.userId );
         if ( structIsEmpty( user ) ) {
@@ -247,6 +273,66 @@ component accessors="true" output="false" {
             "payload" : variables.responseHandler.buildSuccess(
                 data = { "userId" : arguments.userId, "isActive" : false },
                 message = "User deactivated successfully"
+            )
+        };
+    }
+
+    public struct function hardDeleteUser(
+        required numeric userId,
+        required numeric actorUserId,
+        string ipAddress = ""
+    ) {
+        if ( arguments.userId == arguments.actorUserId ) {
+            return {
+                "statusCode" : 400,
+                "payload" : variables.responseHandler.buildError(
+                    message = "You cannot delete your own account"
+                )
+            };
+        }
+
+        var existingUser = variables.userModel.findById( arguments.userId );
+        if ( structIsEmpty( existingUser ) ) {
+            return {
+                "statusCode" : 404,
+                "payload" : variables.responseHandler.buildError( message = "User not found" )
+            };
+        }
+
+        if ( existingUser.isActive ) {
+            return {
+                "statusCode" : 400,
+                "payload" : variables.responseHandler.buildError(
+                    message = "Only inactive users can be permanently deleted"
+                )
+            };
+        }
+
+        try {
+            variables.userModel.hardDeleteUser( arguments.userId );
+        } catch ( any e ) {
+            return {
+                "statusCode" : 409,
+                "payload" : variables.responseHandler.buildError(
+                    message = "Cannot permanently delete user because they have associated requests, approvals, or workflows"
+                )
+            };
+        }
+
+        variables.auditService.record(
+            userId = arguments.actorUserId,
+            entityName = "User",
+            entityId = toString( arguments.userId ),
+            action = "HARD_DELETE",
+            oldValues = existingUser,
+            ipAddress = arguments.ipAddress
+        );
+
+        return {
+            "statusCode" : 200,
+            "payload" : variables.responseHandler.buildSuccess(
+                data = { "userId" : arguments.userId },
+                message = "User permanently deleted"
             )
         };
     }

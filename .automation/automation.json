@@ -29,7 +29,7 @@
   "maxGeneratedTestsPerCommit": 3,
   "runInBackground": true,
   "lockStaleMinutes": 15,
-  "aiTimeoutSeconds": 420,
+  "aiTimeoutSeconds": 1000,
   "runRegressionAfterGeneration": true,
   "baseUrlEnvVar": "CF_BASE_URL",
   "defaultBaseUrl": "http://localhost:5173",

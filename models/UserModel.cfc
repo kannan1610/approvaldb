@@ -84,8 +84,8 @@ component accessors="true" output="false" {
         }
 
         if ( len( trim( arguments.isActive ) ) && isBoolean( arguments.isActive ) ) {
-            arrayAppend( whereClauses, "u.IsActive = :isActive" );
-            params[ "isActive" ] = { value : arguments.isActive ? 1 : 0, cfsqltype : "cf_sql_bit" };
+            var isActiveBit = ( trim( arguments.isActive ) == "1" || lCase( trim( arguments.isActive ) ) == "true" ) ? 1 : 0;
+            arrayAppend( whereClauses, "u.IsActive = " & isActiveBit );
         }
 
         var whereSql = arrayToList( whereClauses, " AND " );
@@ -114,6 +114,21 @@ component accessors="true" output="false" {
             "rows" : rows,
             "totalRecords" : totalRecords
         };
+    }
+
+    public struct function listInactiveUsers(
+        numeric page = 1,
+        numeric limit = 10,
+        string search = "",
+        numeric departmentId = 0
+    ) {
+        return listUsers(
+            page = arguments.page,
+            limit = arguments.limit,
+            search = arguments.search,
+            departmentId = arguments.departmentId,
+            isActive = "0"
+        );
     }
 
     public numeric function createUser( required struct data ) {
@@ -243,6 +258,41 @@ component accessors="true" output="false" {
             { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
             { datasource : variables.datasource }
         );
+    }
+
+    public void function hardDeleteUser( required numeric userId ) {
+        transaction {
+            queryExecute(
+                "UPDATE dbo.Users SET ManagerID = NULL WHERE ManagerID = :userId",
+                { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
+                { datasource : variables.datasource }
+            );
+            queryExecute(
+                "UPDATE dbo.AuditLogs SET UserID = NULL WHERE UserID = :userId",
+                { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
+                { datasource : variables.datasource }
+            );
+            queryExecute(
+                "DELETE FROM dbo.RefreshTokens WHERE UserID = :userId",
+                { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
+                { datasource : variables.datasource }
+            );
+            queryExecute(
+                "DELETE FROM dbo.UserRoles WHERE UserID = :userId",
+                { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
+                { datasource : variables.datasource }
+            );
+            queryExecute(
+                "DELETE FROM dbo.Notifications WHERE UserID = :userId",
+                { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
+                { datasource : variables.datasource }
+            );
+            queryExecute(
+                "DELETE FROM dbo.Users WHERE UserID = :userId",
+                { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
+                { datasource : variables.datasource }
+            );
+        }
     }
 
     public array function getUserRoles( required numeric userId ) {

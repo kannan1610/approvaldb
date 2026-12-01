@@ -6,6 +6,7 @@ import {
   CheckSquare,
   GitBranch,
   Users,
+  UserMinus,
   BarChart3,
   LogOut,
   ShieldCheck,
@@ -102,6 +103,13 @@ export default function Layout() {
             <BarChart3 size={18} />
             <span>Reports & Audit</span>
           </NavLink>
+
+          {hasPermission('USER_VIEW') && (
+            <NavLink to="/inactive-users" className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}>
+              <UserMinus size={18} />
+              <span>Inactive Users</span>
+            </NavLink>
+          )}
         </nav>
 
         <div className="sidebar-footer">
