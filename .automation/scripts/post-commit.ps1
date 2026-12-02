@@ -170,6 +170,10 @@ try {
     if (-not (Test-Path $genDir)) {
         New-Item -ItemType Directory -Path $genDir -Force | Out-Null
     }
+    $regDirInit = Join-Path $repoRoot ($config.regressionTestsDir -replace '/', '\')
+    if (-not (Test-Path $regDirInit)) {
+        New-Item -ItemType Directory -Path $regDirInit -Force | Out-Null
+    }
 
     function Get-SpecSnapshot {
         param([string]$Dir)
@@ -237,7 +241,7 @@ $commitMessage
     foreach ($line in $gitStatusLines) {
         if ([string]::IsNullOrWhiteSpace($line)) { continue }
         $pathPart = ($line.Substring(3).Trim()) -replace '\\', '/'
-        if (-not $pathPart.StartsWith('.automation/') -and -not $pathPart.StartsWith("$($config.generatedTestsDir)/")) {
+        if (-not $pathPart.StartsWith('.automation/') -and -not $pathPart.StartsWith("$($config.generatedTestsDir)/") -and -not $pathPart.StartsWith("$($config.regressionTestsDir)/")) {
             $safetyWarnings.Add($line.Trim())
         }
     }
