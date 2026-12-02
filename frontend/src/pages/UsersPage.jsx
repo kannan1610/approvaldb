@@ -23,7 +23,8 @@ const ROLE_OPTIONS = AVAILABLE_ROLES.map((r) => ({
 }));
 
 export default function UsersPage() {
-  const { user: currentUser, hasPermission } = useAuth();
+  const { user: currentUser, hasPermission, hasRole } = useAuth();
+  const isAdmin = hasRole('Admin');
   const [users, setUsers] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, totalRecords: 0, totalPages: 0 });
   const [search, setSearch] = useState('');
@@ -279,7 +280,7 @@ export default function UsersPage() {
                   >
                     <Shield size={14} />
                   </button>
-                  {u.isActive && u.userId !== currentUser?.userId && (
+                  {isAdmin && u.isActive && u.userId !== currentUser?.userId && (
                     <button
                       type="button"
                       className="btn btn-danger btn-sm"
@@ -296,7 +297,7 @@ export default function UsersPage() {
         }
       }
     ],
-    [currentUser?.userId, handleDeactivate, hasPermission, openEditModal, openRolesModal]
+    [currentUser?.userId, handleDeactivate, hasPermission, isAdmin, openEditModal, openRolesModal]
   );
 
   return (

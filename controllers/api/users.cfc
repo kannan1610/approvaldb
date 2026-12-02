@@ -70,6 +70,7 @@ component accessors="true" output="false" {
 
     public void function deactivate( required struct rc ) {
         variables.authorizationMiddleware.requirePermission( variables.appConstants.PERMISSIONS.USER_UPDATE );
+        variables.authorizationMiddleware.requireAnyRole( [ variables.appConstants.ROLES.ADMIN ] );
         var userId = val( arguments.rc.id ?: 0 );
         if ( userId <= 0 ) {
             variables.fw.renderData(
@@ -90,6 +91,7 @@ component accessors="true" output="false" {
 
     public void function hardDelete( required struct rc ) {
         variables.authorizationMiddleware.requirePermission( variables.appConstants.PERMISSIONS.USER_UPDATE );
+        variables.authorizationMiddleware.requireAnyRole( [ variables.appConstants.ROLES.ADMIN ] );
         var userId = val( arguments.rc.id ?: 0 );
         if ( userId <= 0 ) {
             variables.fw.renderData(

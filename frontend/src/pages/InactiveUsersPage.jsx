@@ -7,7 +7,8 @@ import DataTable from '../components/DataTable';
 import { notifyError, notifySuccess } from '../utils/toast';
 
 export default function InactiveUsersPage() {
-  const { user: currentUser, hasPermission } = useAuth();
+  const { user: currentUser, hasPermission, hasRole } = useAuth();
+  const isAdmin = hasRole('Admin');
   const [users, setUsers] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, totalRecords: 0, totalPages: 0 });
   const [search, setSearch] = useState('');
@@ -94,7 +95,7 @@ export default function InactiveUsersPage() {
         meta: { align: 'right' },
         cell: ({ row }) => {
           const u = row.original;
-          if (!hasPermission('USER_UPDATE') || u.userId === currentUser?.userId) {
+          if (!isAdmin || !hasPermission('USER_UPDATE') || u.userId === currentUser?.userId) {
             return null;
           }
           const isDeleting = deletingId === u.userId;
@@ -113,7 +114,7 @@ export default function InactiveUsersPage() {
         }
       }
     ],
-    [currentUser?.userId, deletingId, handleHardDelete, hasPermission]
+    [currentUser?.userId, deletingId, handleHardDelete, hasPermission, isAdmin]
   );
 
   return (
