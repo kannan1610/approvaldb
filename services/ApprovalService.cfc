@@ -105,6 +105,85 @@ component accessors="true" output="false" {
         }
     }
 
+    public struct function bulkAction(
+        required struct body,
+        required struct auth,
+        string ipAddress = ""
+    ) {
+        var taskIds = isArray( arguments.body.approvalTaskIds ?: "" ) ? arguments.body.approvalTaskIds : [];
+        var actionType = uCase( trim( arguments.body.action ?: "" ) );
+        var comments = trim( arguments.body.comments ?: "" );
+
+        if ( arrayIsEmpty( taskIds ) ) {
+            return {
+                "statusCode" : 400,
+                "payload" : variables.responseHandler.buildError(
+                    message = "Validation failed",
+                    errors = { "approvalTaskIds" : "At least one approvalTaskId is required" }
+                )
+            };
+        }
+
+        if ( !listFindNoCase( "APPROVED,REJECTED,RETURNED", actionType ) ) {
+            return {
+                "statusCode" : 400,
+                "payload" : variables.responseHandler.buildError(
+                    message = "Validation failed",
+                    errors = { "action" : "Action must be APPROVED, REJECTED, or RETURNED" }
+                )
+            };
+        }
+
+        if ( ( actionType == "REJECTED" || actionType == "RETURNED" ) && !len( comments ) ) {
+            return {
+                "statusCode" : 400,
+                "payload" : variables.responseHandler.buildError(
+                    message = "Validation failed",
+                    errors = { "comments" : "Comments are required when rejecting or returning requests" }
+                )
+            };
+        }
+
+        var results = [];
+        var succeeded = 0;
+        var failed = 0;
+        for ( var rawId in taskIds ) {
+            var taskId = val( rawId );
+            if ( taskId <= 0 ) {
+                failed++;
+                arrayAppend( results, { "approvalTaskId" : rawId, "success" : false, "message" : "Invalid task ID" } );
+                continue;
+            }
+            var res = takeAction(
+                approvalTaskId = taskId,
+                actionType = actionType,
+                body = { "comments" : comments },
+                auth = arguments.auth,
+                ipAddress = arguments.ipAddress
+            );
+            if ( res.statusCode == 200 ) {
+                succeeded++;
+                arrayAppend( results, { "approvalTaskId" : taskId, "success" : true, "data" : res.payload.data ?: {} } );
+            } else {
+                failed++;
+                arrayAppend( results, { "approvalTaskId" : taskId, "success" : false, "message" : res.payload.message ?: "Failed" } );
+            }
+        }
+
+        return {
+            "statusCode" : 200,
+            "payload" : variables.responseHandler.buildSuccess(
+                data = {
+                    "processed" : arrayLen( taskIds ),
+                    "succeeded" : succeeded,
+                    "failed" : failed,
+                    "results" : results
+                },
+                message = "Bulk action completed (#succeeded# succeeded, #failed# failed)"
+            )
+        };
+    }
+
     private struct function listByGroup(
         required struct rc,
         required struct auth,

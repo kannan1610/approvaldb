@@ -37,6 +37,17 @@ component accessors="true" output="false" {
         handleDecision( arguments.rc, "RETURNED" );
     }
 
+    public void function bulkAction( required struct rc ) {
+        variables.authorizationMiddleware.requirePermission( variables.appConstants.PERMISSIONS.APPROVAL_ACTION );
+        var body = variables.validationHelper.getJsonBody();
+        var result = variables.approvalService.bulkAction(
+            body = body,
+            auth = request.auth,
+            ipAddress = cgi.remote_addr ?: ""
+        );
+        variables.fw.renderData( "json", result.payload, result.statusCode );
+    }
+
     private void function handleDecision(
         required struct rc,
         required string actionType

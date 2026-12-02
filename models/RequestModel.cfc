@@ -199,6 +199,88 @@ component accessors="true" output="false" {
         }
     }
 
+    public void function updateReturnedRequest(
+        required numeric requestId,
+        required string requestTitle,
+        string requestDescription = "",
+        string requestDataJson = "{}"
+    ) {
+        queryExecute(
+            "UPDATE dbo.ApprovalRequests
+             SET RequestTitle = :requestTitle,
+                 RequestDescription = :requestDescription,
+                 RequestData = :requestData,
+                 UpdatedAt = SYSUTCDATETIME()
+             WHERE RequestID = :requestId",
+            {
+                requestTitle : { value : trim( arguments.requestTitle ), cfsqltype : "cf_sql_nvarchar" },
+                requestDescription : {
+                    value : trim( arguments.requestDescription ),
+                    cfsqltype : "cf_sql_nvarchar",
+                    null : !len( trim( arguments.requestDescription ) )
+                },
+                requestData : { value : arguments.requestDataJson, cfsqltype : "cf_sql_nvarchar" },
+                requestId : { value : arguments.requestId, cfsqltype : "cf_sql_bigint" }
+            },
+            { datasource : variables.datasource }
+        );
+    }
+
+    public void function resubmitRequest(
+        required numeric requestId,
+        required string requestNumber,
+        required string requestTitle,
+        required struct firstStep,
+        required array approverIds
+    ) {
+        transaction {
+            queryExecute(
+                "UPDATE dbo.ApprovalRequests
+                 SET RequestStatus = N'PENDING',
+                     CurrentStepOrder = :currentStepOrder,
+                     CompletedAt = NULL,
+                     UpdatedAt = SYSUTCDATETIME()
+                 WHERE RequestID = :requestId",
+                {
+                    currentStepOrder : { value : arguments.firstStep.stepOrder, cfsqltype : "cf_sql_integer" },
+                    requestId : { value : arguments.requestId, cfsqltype : "cf_sql_bigint" }
+                },
+                { datasource : variables.datasource }
+            );
+
+            for ( var approverId in arguments.approverIds ) {
+                queryExecute(
+                    "INSERT INTO dbo.ApprovalTasks (
+                        RequestID, WorkflowStepID, AssignedTo, TaskStatus, DueAt
+                     )
+                     VALUES (
+                        :requestId, :workflowStepId, :assignedTo, N'PENDING',
+                        CASE WHEN :dueHours > 0 THEN DATEADD(HOUR, :dueHours, SYSUTCDATETIME()) ELSE NULL END
+                     )",
+                    {
+                        requestId : { value : arguments.requestId, cfsqltype : "cf_sql_bigint" },
+                        workflowStepId : { value : arguments.firstStep.workflowStepId, cfsqltype : "cf_sql_integer" },
+                        assignedTo : { value : val( approverId ), cfsqltype : "cf_sql_integer" },
+                        dueHours : { value : arguments.firstStep.dueHours, cfsqltype : "cf_sql_integer" }
+                    },
+                    { datasource : variables.datasource }
+                );
+
+                queryExecute(
+                    "INSERT INTO dbo.Notifications (UserID, RequestID, Title, Message)
+                     VALUES (:userId, :requestId, :title, :message)",
+                    {
+                        userId : { value : val( approverId ), cfsqltype : "cf_sql_integer" },
+                        requestId : { value : arguments.requestId, cfsqltype : "cf_sql_bigint" },
+                        title : { value : "Resubmitted Approval Task: " & arguments.requestNumber, cfsqltype : "cf_sql_nvarchar" },
+                        message : { value : "Resubmitted request pending your approval: " & trim( arguments.requestTitle ), cfsqltype : "cf_sql_nvarchar" }
+                    },
+                    { datasource : variables.datasource }
+                );
+            }
+        }
+    }
+
     private struct function mapRequestRow( required query q, required numeric row ) {
         var parsedData = {};
         try {

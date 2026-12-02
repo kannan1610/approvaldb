@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, Search, XCircle, AlertCircle } from 'lucide-react';
+import { Plus, Search, XCircle, AlertCircle, RotateCcw } from 'lucide-react';
 import { requestsApi } from '../api/requests';
 import { useAuth } from '../context/AuthContext';
 import Modal from '../components/Modal';
@@ -29,6 +29,7 @@ export default function RequestsPage() {
   const [notice, setNotice] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingRequest, setEditingRequest] = useState(null);
   const [workflowVersionId, setWorkflowVersionId] = useState('');
   const [requestTitle, setRequestTitle] = useState('');
   const [requestDescription, setRequestDescription] = useState('');
@@ -83,6 +84,7 @@ export default function RequestsPage() {
   }, [requests, selectedStatuses]);
 
   const openModal = () => {
+    setEditingRequest(null);
     setFormError('');
     setRequestTitle('');
     setRequestDescription('');
@@ -92,25 +94,46 @@ export default function RequestsPage() {
     setModalOpen(true);
   };
 
+  const openResubmitModal = useCallback((req) => {
+    setEditingRequest(req);
+    setFormError('');
+    setWorkflowVersionId(String(req.workflowVersionId));
+    setRequestTitle(req.requestTitle || '');
+    setRequestDescription(req.requestDescription || '');
+    setModalOpen(true);
+  }, []);
+
   const handleCreate = async (e) => {
     e.preventDefault();
     setFormError('');
     setSubmitting(true);
 
     try {
-      const res = await requestsApi.create({
-        workflowVersionId: Number(workflowVersionId),
-        requestTitle: requestTitle.trim(),
-        requestDescription: requestDescription.trim(),
-        requestData: {
-          description: requestDescription.trim(),
-          submittedFrom: 'web-ui'
-        }
-      });
-      const msg = `Submitted ${res.data?.requestNumber || 'request'} successfully`;
-      setNotice(msg);
-      notifySuccess(msg);
+      if (editingRequest) {
+        await requestsApi.update(editingRequest.requestId, {
+          requestTitle: requestTitle.trim(),
+          requestDescription: requestDescription.trim()
+        });
+        await requestsApi.resubmit(editingRequest.requestId);
+        const msg = `Resubmitted ${editingRequest.requestNumber} successfully`;
+        setNotice(msg);
+        notifySuccess(msg);
+      } else {
+        const res = await requestsApi.create({
+          workflowVersionId: Number(workflowVersionId),
+          requestTitle: requestTitle.trim(),
+          requestDescription: requestDescription.trim(),
+          requestData: {
+            description: requestDescription.trim(),
+            submittedFrom: 'web-ui'
+          }
+        });
+        const msg = `Submitted ${res.data?.requestNumber || 'request'} successfully`;
+        setNotice(msg);
+        notifySuccess(msg);
+      }
       setModalOpen(false);
+      setEditingRequest(null);
       fetchRequests(1);
     } catch (err) {
       const detail = err.errors && Object.keys(err.errors).length
@@ -201,21 +224,39 @@ export default function RequestsPage() {
             r.requestStatus === 'PENDING' &&
             hasPermission('REQUEST_CANCEL') &&
             (r.submittedBy === user?.userId || hasRole('Admin'));
+          const canResubmit =
+            r.requestStatus === 'RETURNED' &&
+            hasPermission('REQUEST_CREATE') &&
+            (r.submittedBy === user?.userId || hasRole('Admin'));
 
-          return canCancel ? (
-            <button
-              type="button"
-              className="btn btn-danger btn-sm"
-              onClick={() => handleCancel(r)}
-              title="Cancel request"
-            >
-              <XCircle size={14} /> Cancel
-            </button>
-          ) : null;
+          return (
+            <div style={{ display: 'inline-flex', gap: 6, justifyContent: 'flex-end' }}>
+              {canResubmit && (
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={() => openResubmitModal(r)}
+                  title="Edit and resubmit returned request"
+                >
+                  <RotateCcw size={14} /> Edit & Resubmit
+                </button>
+              )}
+              {canCancel && (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={() => handleCancel(r)}
+                  title="Cancel request"
+                >
+                  <XCircle size={14} /> Cancel
+                </button>
+              )}
+            </div>
+          );
         }
       }
     ],
-    [handleCancel, hasPermission, hasRole, user?.userId]
+    [handleCancel, hasPermission, hasRole, openResubmitModal, user?.userId]
   );
 
   return (
@@ -289,7 +330,7 @@ export default function RequestsPage() {
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
-        title="Submit Approval Request"
+        title={editingRequest ? `Edit & Resubmit — ${editingRequest.requestNumber}` : 'Submit Approval Request'}
         footer={
           <>
             <button type="button" className="btn btn-secondary" onClick={() => setModalOpen(false)}>
@@ -301,7 +342,7 @@ export default function RequestsPage() {
               className="btn btn-primary"
               disabled={submitting || workflows.length === 0}
             >
-              {submitting ? 'Submitting...' : 'Submit Request'}
+              {submitting ? 'Submitting...' : editingRequest ? 'Save & Resubmit' : 'Submit Request'}
             </button>
           </>
         }
@@ -314,6 +355,7 @@ export default function RequestsPage() {
               className="form-control"
               value={workflowVersionId}
               onChange={(e) => setWorkflowVersionId(e.target.value)}
+              disabled={Boolean(editingRequest)}
               required
             >
               {workflows.length === 0 ? (

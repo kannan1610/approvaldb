@@ -42,6 +42,7 @@ component extends="framework.fw1.one" output="false" {
         bf.declareBean( "requestsController", "app.controllers.api.requests", true );
         bf.declareBean( "approvalsController", "app.controllers.api.approvals", true );
         bf.declareBean( "reportsController", "app.controllers.api.reports", true );
+        bf.declareBean( "workflowsController", "app.controllers.api.workflows", true );
     }
 
     public void function setupRequest() {

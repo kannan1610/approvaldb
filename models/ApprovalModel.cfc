@@ -16,10 +16,11 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "SELECT t.ApprovalTaskID, t.RequestID, t.WorkflowStepID, t.AssignedTo,
                     t.TaskStatus, t.AssignedAt, t.DueAt, t.ActionTakenAt, t.Comments,
-                    r.RequestNumber, r.RequestTitle, r.RequestStatus, r.SubmittedAt, r.SubmittedBy,
+                    r.RequestNumber, r.RequestTitle, r.RequestDescription, r.RequestStatus, r.SubmittedAt, r.SubmittedBy,
                     w.WorkflowName,
                     s.StepName, s.StepOrder, s.ApprovalMode,
                     CONCAT(u.FirstName, N' ', ISNULL(u.LastName, N'')) AS SubmittedByName,
+                    CASE WHEN t.TaskStatus = N'PENDING' AND t.DueAt IS NOT NULL AND t.DueAt < SYSUTCDATETIME() THEN 1 ELSE 0 END AS IsOverdue,
                     COUNT(1) OVER() AS TotalRecords
              FROM dbo.ApprovalTasks t
              INNER JOIN dbo.ApprovalRequests r ON r.RequestID = t.RequestID
@@ -48,6 +49,7 @@ component accessors="true" output="false" {
                 "requestId" : int( val( q.RequestID[ i ] ) ),
                 "requestNumber" : q.RequestNumber[ i ],
                 "requestTitle" : q.RequestTitle[ i ],
+                "requestDescription" : q.RequestDescription[ i ],
                 "requestStatus" : q.RequestStatus[ i ],
                 "workflowName" : q.WorkflowName[ i ],
                 "workflowStepId" : int( val( q.WorkflowStepID[ i ] ) ),
@@ -59,6 +61,7 @@ component accessors="true" output="false" {
                 "submittedByName" : trim( q.SubmittedByName[ i ] ),
                 "assignedAt" : dateTimeFormat( q.AssignedAt[ i ], "yyyy-mm-dd'T'HH:nn:ss'Z'" ),
                 "dueAt" : isDate( q.DueAt[ i ] ) ? dateTimeFormat( q.DueAt[ i ], "yyyy-mm-dd'T'HH:nn:ss'Z'" ) : javacast( "null", "" ),
+                "isOverdue" : ( val( q.IsOverdue[ i ] ) == 1 ),
                 "actionTakenAt" : isDate( q.ActionTakenAt[ i ] ) ? dateTimeFormat( q.ActionTakenAt[ i ], "yyyy-mm-dd'T'HH:nn:ss'Z'" ) : javacast( "null", "" ),
                 "comments" : q.Comments[ i ]
             } );

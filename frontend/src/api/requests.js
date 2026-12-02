@@ -17,6 +17,15 @@ export const requestsApi = {
       method: 'POST',
       body: data
     }),
+  update: (id, data) =>
+    apiRequest(`/api/v1/requests/${id}`, {
+      method: 'PUT',
+      body: data
+    }),
+  resubmit: (id) =>
+    apiRequest(`/api/v1/requests/${id}/resubmit`, {
+      method: 'POST'
+    }),
   cancel: (id) =>
     apiRequest(`/api/v1/requests/${id}/cancel`, {
       method: 'POST'

@@ -21,9 +21,19 @@ variables.apiRoutes = [
     { "$GET/api/v1/users" : "/users/index" },
     { "$POST/api/v1/users" : "/users/create" },
 
-    // Published Workflows & Request Management APIs
+    // Workflow & Request Management APIs
     { "$GET/api/v1/workflows/published" : "/requests/publishedWorkflows" },
+    { "$GET/api/v1/workflows/roles" : "/workflows/roles" },
+    { "$POST/api/v1/workflows/:id/versions/:versionId/publish" : "/workflows/publish/id/:id/versionId/:versionId" },
+    { "$POST/api/v1/workflows/:id/versions/:versionId/archive" : "/workflows/archive/id/:id/versionId/:versionId" },
+    { "$POST/api/v1/workflows/:id/versions" : "/workflows/createVersion/id/:id" },
+    { "$GET/api/v1/workflows/:id" : "/workflows/show/id/:id" },
+    { "$PUT/api/v1/workflows/:id" : "/workflows/update/id/:id" },
+    { "$GET/api/v1/workflows" : "/workflows/index" },
+    { "$POST/api/v1/workflows" : "/workflows/create" },
     { "$POST/api/v1/requests/:id/cancel" : "/requests/cancel/id/:id" },
+    { "$POST/api/v1/requests/:id/resubmit" : "/requests/resubmit/id/:id" },
+    { "$PUT/api/v1/requests/:id" : "/requests/update/id/:id" },
     { "$GET/api/v1/requests/:id" : "/requests/show/id/:id" },
     { "$GET/api/v1/requests" : "/requests/index" },
     { "$POST/api/v1/requests" : "/requests/create" },
@@ -31,6 +41,7 @@ variables.apiRoutes = [
     // Approval Management APIs
     { "$GET/api/v1/approvals/pending" : "/approvals/pending" },
     { "$GET/api/v1/approvals/completed" : "/approvals/completed" },
+    { "$POST/api/v1/approvals/bulk-action" : "/approvals/bulkAction" },
     { "$POST/api/v1/approvals/:id/approve" : "/approvals/approve/id/:id" },
     { "$POST/api/v1/approvals/:id/reject" : "/approvals/reject/id/:id" },
     { "$POST/api/v1/approvals/:id/return" : "/approvals/returnRequest/id/:id" },

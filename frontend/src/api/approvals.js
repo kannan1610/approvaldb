@@ -29,5 +29,10 @@ export const approvalsApi = {
     apiRequest(`/api/v1/approvals/${id}/return`, {
       method: 'POST',
       body: { comments }
+    }),
+  bulkAction: (approvalTaskIds, action, comments = '') =>
+    apiRequest('/api/v1/approvals/bulk-action', {
+      method: 'POST',
+      body: { approvalTaskIds, action, comments }
     })
 };

@@ -15,6 +15,7 @@ export default function ApprovalsPage() {
   const [notice, setNotice] = useState('');
 
   const [actionModal, setActionModal] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
   const [comments, setComments] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [modalError, setModalError] = useState('');
@@ -39,13 +40,34 @@ export default function ApprovalsPage() {
   }, [tab]);
 
   useEffect(() => {
+    setSelectedIds([]);
     fetchTasks(1);
   }, [fetchTasks]);
+
+  const toggleSelect = useCallback((taskId) => {
+    setSelectedIds((prev) =>
+      prev.includes(taskId) ? prev.filter((id) => id !== taskId) : [...prev, taskId]
+    );
+  }, []);
+
+  const toggleSelectAll = useCallback(() => {
+    if (selectedIds.length === tasks.length && tasks.length > 0) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(tasks.map((t) => t.approvalTaskId));
+    }
+  }, [selectedIds.length, tasks]);
 
   const openActionModal = useCallback((task, action) => {
     setModalError('');
     setComments('');
-    setActionModal({ task, action });
+    setActionModal({ task, action, bulk: false });
+  }, []);
+
+  const openBulkModal = useCallback((action) => {
+    setModalError('');
+    setComments('');
+    setActionModal({ task: null, action, bulk: true });
   }, []);
 
   const handleConfirmAction = async () => {
@@ -54,18 +76,27 @@ export default function ApprovalsPage() {
     setSubmitting(true);
 
     try {
-      const { task, action } = actionModal;
-      if (action === 'APPROVED') {
-        await approvalsApi.approve(task.approvalTaskId, comments);
-      } else if (action === 'REJECTED') {
-        await approvalsApi.reject(task.approvalTaskId, comments);
-      } else if (action === 'RETURNED') {
-        await approvalsApi.returnRequest(task.approvalTaskId, comments);
+      const { task, action, bulk } = actionModal;
+      if (bulk) {
+        const res = await approvalsApi.bulkAction(selectedIds, action, comments);
+        const msg = res.message || `Bulk ${action.toLowerCase()} completed`;
+        setNotice(msg);
+        notifySuccess(msg);
+        setSelectedIds([]);
+      } else {
+        if (action === 'APPROVED') {
+          await approvalsApi.approve(task.approvalTaskId, comments);
+        } else if (action === 'REJECTED') {
+          await approvalsApi.reject(task.approvalTaskId, comments);
+        } else if (action === 'RETURNED') {
+          await approvalsApi.returnRequest(task.approvalTaskId, comments);
+        }
+
+        const msg = `${task.requestNumber} marked as ${action}`;
+        setNotice(msg);
+        notifySuccess(msg);
       }
 
-      const msg = `${task.requestNumber} marked as ${action}`;
-      setNotice(msg);
-      notifySuccess(msg);
       setActionModal(null);
       setComments('');
       fetchTasks(pagination.page);
@@ -83,6 +114,30 @@ export default function ApprovalsPage() {
 
   const columns = useMemo(() => {
     const base = [
+      ...(tab === 'PENDING'
+        ? [
+            {
+              id: 'select',
+              header: () => (
+                <input
+                  type="checkbox"
+                  aria-label="Select all pending tasks"
+                  checked={tasks.length > 0 && selectedIds.length === tasks.length}
+                  onChange={toggleSelectAll}
+                />
+              ),
+              enableSorting: false,
+              cell: ({ row }) => (
+                <input
+                  type="checkbox"
+                  aria-label={`Select ${row.original.requestNumber}`}
+                  checked={selectedIds.includes(row.original.approvalTaskId)}
+                  onChange={() => toggleSelect(row.original.approvalTaskId)}
+                />
+              )
+            }
+          ]
+        : []),
       {
         accessorKey: 'requestNumber',
         header: 'Request #',
@@ -121,11 +176,16 @@ export default function ApprovalsPage() {
         id: 'date',
         header: tab === 'PENDING' ? 'Due Date' : 'Action Date',
         accessorFn: (row) => (tab === 'PENDING' ? row.dueAt : row.actionTakenAt),
-        cell: (info) => (
-          <span style={{ color: 'var(--text-muted)' }}>
-            {info.getValue() ? String(info.getValue()).slice(0, 10) : '—'}
-          </span>
-        )
+        cell: ({ row, getValue }) => {
+          const val = getValue();
+          const isOverdue = tab === 'PENDING' && row.original.isOverdue;
+          return (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: isOverdue ? '#dc2626' : 'var(--text-muted)' }}>
+              {val ? String(val).slice(0, 10) : '—'}
+              {isOverdue && <span className="badge badge-danger">Overdue</span>}
+            </span>
+          );
+        }
       }
     ];
 
@@ -167,7 +227,7 @@ export default function ApprovalsPage() {
     }
 
     return base;
-  }, [openActionModal, tab]);
+  }, [openActionModal, selectedIds, tab, tasks.length, toggleSelect, toggleSelectAll]);
 
   return (
     <div>
@@ -207,6 +267,23 @@ export default function ApprovalsPage() {
         </div>
       )}
 
+      {tab === 'PENDING' && selectedIds.length > 0 && (
+        <div className="card" style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <span style={{ fontWeight: 600 }}>{selectedIds.length} task(s) selected</span>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-success btn-sm" onClick={() => openBulkModal('APPROVED')}>
+              <Check size={14} /> Bulk Approve
+            </button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => openBulkModal('RETURNED')}>
+              <RotateCcw size={14} /> Bulk Return
+            </button>
+            <button type="button" className="btn btn-danger btn-sm" onClick={() => openBulkModal('REJECTED')}>
+              <X size={14} /> Bulk Reject
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="card">
         <DataTable
           columns={columns}
@@ -223,7 +300,13 @@ export default function ApprovalsPage() {
       <Modal
         isOpen={Boolean(actionModal)}
         onClose={() => setActionModal(null)}
-        title={actionModal ? `${actionModal.action} — ${actionModal.task.requestNumber}` : ''}
+        title={
+          actionModal
+            ? actionModal.bulk
+              ? `Bulk ${actionModal.action} (${selectedIds.length} tasks)`
+              : `${actionModal.action} — ${actionModal.task.requestNumber}`
+            : ''
+        }
         footer={
           <>
             <button type="button" className="btn btn-secondary" onClick={() => setActionModal(null)}>
@@ -236,6 +319,11 @@ export default function ApprovalsPage() {
         }
       >
         {modalError && <div className="alert alert-error">{modalError}</div>}
+        {actionModal?.task?.requestDescription && (
+          <div style={{ marginBottom: 12, padding: 10, background: 'var(--surface-muted)', borderRadius: 8, fontSize: '0.88rem' }}>
+            <strong>Request Details:</strong> {actionModal.task.requestDescription}
+          </div>
+        )}
         <div className="form-group">
           <label className="form-label">
             Comments {actionModal?.action !== 'APPROVED' ? '(Required)' : '(Optional)'}

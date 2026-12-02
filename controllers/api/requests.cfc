@@ -71,4 +71,36 @@ component accessors="true" output="false" {
         variables.fw.renderData( "json", result.payload, result.statusCode );
     }
 
+    public void function update( required struct rc ) {
+        variables.authorizationMiddleware.requirePermission( variables.appConstants.PERMISSIONS.REQUEST_CREATE );
+        var requestId = val( arguments.rc.id ?: 0 );
+        if ( requestId <= 0 ) {
+            variables.fw.renderData( "json", variables.responseHandler.buildError( message = "Invalid request ID" ), 400 );
+            return;
+        }
+        var body = variables.validationHelper.getJsonBody();
+        var result = variables.requestService.updateRequest(
+            requestId = requestId,
+            body = body,
+            auth = request.auth,
+            ipAddress = cgi.remote_addr ?: ""
+        );
+        variables.fw.renderData( "json", result.payload, result.statusCode );
+    }
+
+    public void function resubmit( required struct rc ) {
+        variables.authorizationMiddleware.requirePermission( variables.appConstants.PERMISSIONS.REQUEST_CREATE );
+        var requestId = val( arguments.rc.id ?: 0 );
+        if ( requestId <= 0 ) {
+            variables.fw.renderData( "json", variables.responseHandler.buildError( message = "Invalid request ID" ), 400 );
+            return;
+        }
+        var result = variables.requestService.resubmitRequest(
+            requestId = requestId,
+            auth = request.auth,
+            ipAddress = cgi.remote_addr ?: ""
+        );
+        variables.fw.renderData( "json", result.payload, result.statusCode );
+    }
+
 }

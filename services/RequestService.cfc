@@ -228,4 +228,145 @@ component accessors="true" output="false" {
         };
     }
 
+    public struct function updateRequest(
+        required numeric requestId,
+        required struct body,
+        required struct auth,
+        string ipAddress = ""
+    ) {
+        var req = variables.requestModel.findById( arguments.requestId );
+        if ( structIsEmpty( req ) ) {
+            return {
+                "statusCode" : 404,
+                "payload" : variables.responseHandler.buildError( message = "Request not found" )
+            };
+        }
+
+        var isAdmin = arrayFindNoCase( arguments.auth.roles, "Admin" ) > 0;
+        if ( req.submittedBy != arguments.auth.userId && !isAdmin ) {
+            return {
+                "statusCode" : 403,
+                "payload" : variables.responseHandler.buildError( message = "You can only edit your own requests" )
+            };
+        }
+
+        if ( req.requestStatus != "RETURNED" ) {
+            return {
+                "statusCode" : 400,
+                "payload" : variables.responseHandler.buildError( message = "Only RETURNED requests can be edited" )
+            };
+        }
+
+        var errors = variables.validationHelper.validateRequiredFields(
+            data = arguments.body,
+            requiredFields = [ "requestTitle" ]
+        );
+        if ( !structIsEmpty( errors ) ) {
+            return {
+                "statusCode" : 400,
+                "payload" : variables.responseHandler.buildError( message = "Validation failed", errors = errors )
+            };
+        }
+
+        var dataJson = isStruct( arguments.body.requestData ?: "" )
+            ? serializeJSON( arguments.body.requestData )
+            : serializeJSON( req.requestData ?: {} );
+
+        variables.requestModel.updateReturnedRequest(
+            requestId = arguments.requestId,
+            requestTitle = arguments.body.requestTitle,
+            requestDescription = arguments.body.requestDescription ?: "",
+            requestDataJson = dataJson
+        );
+
+        variables.auditService.record(
+            userId = arguments.auth.userId,
+            entityName = "ApprovalRequest",
+            entityId = toString( arguments.requestId ),
+            action = "UPDATE",
+            oldValues = { "requestTitle" : req.requestTitle },
+            newValues = { "requestTitle" : trim( arguments.body.requestTitle ) },
+            ipAddress = arguments.ipAddress
+        );
+
+        return {
+            "statusCode" : 200,
+            "payload" : variables.responseHandler.buildSuccess(
+                data = variables.requestModel.findById( arguments.requestId ),
+                message = "Request updated successfully"
+            )
+        };
+    }
+
+    public struct function resubmitRequest(
+        required numeric requestId,
+        required struct auth,
+        string ipAddress = ""
+    ) {
+        var req = variables.requestModel.findById( arguments.requestId );
+        if ( structIsEmpty( req ) ) {
+            return {
+                "statusCode" : 404,
+                "payload" : variables.responseHandler.buildError( message = "Request not found" )
+            };
+        }
+
+        var isAdmin = arrayFindNoCase( arguments.auth.roles, "Admin" ) > 0;
+        if ( req.submittedBy != arguments.auth.userId && !isAdmin ) {
+            return {
+                "statusCode" : 403,
+                "payload" : variables.responseHandler.buildError( message = "You can only resubmit your own requests" )
+            };
+        }
+
+        if ( req.requestStatus != "RETURNED" ) {
+            return {
+                "statusCode" : 400,
+                "payload" : variables.responseHandler.buildError( message = "Only RETURNED requests can be resubmitted" )
+            };
+        }
+
+        var firstStep = variables.workflowModel.getFirstStep( req.workflowVersionId );
+        if ( structIsEmpty( firstStep ) ) {
+            return {
+                "statusCode" : 400,
+                "payload" : variables.responseHandler.buildError( message = "Workflow has no configured approval steps" )
+            };
+        }
+
+        var approverIds = variables.workflowModel.resolveApproversForStep( firstStep, req.submittedBy );
+        if ( arrayIsEmpty( approverIds ) ) {
+            return {
+                "statusCode" : 400,
+                "payload" : variables.responseHandler.buildError( message = "No active approvers could be resolved for the first step" )
+            };
+        }
+
+        variables.requestModel.resubmitRequest(
+            requestId = arguments.requestId,
+            requestNumber = req.requestNumber,
+            requestTitle = req.requestTitle,
+            firstStep = firstStep,
+            approverIds = approverIds
+        );
+
+        variables.auditService.record(
+            userId = arguments.auth.userId,
+            entityName = "ApprovalRequest",
+            entityId = toString( arguments.requestId ),
+            action = "RESUBMIT",
+            oldValues = { "requestStatus" : "RETURNED" },
+            newValues = { "requestStatus" : "PENDING", "stepOrder" : firstStep.stepOrder },
+            ipAddress = arguments.ipAddress
+        );
+
+        return {
+            "statusCode" : 200,
+            "payload" : variables.responseHandler.buildSuccess(
+                data = variables.requestModel.findById( arguments.requestId ),
+                message = "Request resubmitted successfully"
+            )
+        };
+    }
+
 }
