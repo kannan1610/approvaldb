@@ -10,7 +10,7 @@ param(
     [string]$RunDir,
 
     [Parameter(Mandatory = $true)]
-    [string]$FrontendDir,
+    [string]$PlaywrightDir,
 
     [Parameter(Mandatory = $true)]
     [string]$BaseUrl,
@@ -68,7 +68,7 @@ if ($Label -eq 'generated') {
     $pwArgs += $RegressionSubdir
 }
 
-Push-Location $FrontendDir
+Push-Location $PlaywrightDir
 try {
     $env:CF_BASE_URL = $BaseUrl
     $env:PLAYWRIGHT_JSON_OUTPUT_NAME = $jsonResultsDest
@@ -76,12 +76,12 @@ try {
     $exitCode = $LASTEXITCODE
     ($rawOut | Out-String) | Set-Content -Path $outputPath -Encoding UTF8
 
-    $defaultJson = Join-Path $FrontendDir 'test-results\results.json'
+    $defaultJson = Join-Path $PlaywrightDir 'test-results\results.json'
     if (-not (Test-Path $jsonResultsDest) -and (Test-Path $defaultJson)) {
         Copy-Item -Path $defaultJson -Destination $jsonResultsDest -Force
     }
 
-    $htmlReportSrc = Join-Path $FrontendDir 'playwright-report'
+    $htmlReportSrc = Join-Path $PlaywrightDir 'playwright-report'
     $htmlReportDest = Join-Path $RunDir "playwright-report-$Label"
     if (Test-Path $htmlReportSrc) {
         if (Test-Path $htmlReportDest) { Remove-Item -Path $htmlReportDest -Recurse -Force -ErrorAction SilentlyContinue }

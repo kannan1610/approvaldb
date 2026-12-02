@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { defineConfig } from '@playwright/test';
 
-// Load frontend/.env if present so CF_BASE_URL and CF_BACKEND_URL work without dotenv.
-const envPath = path.resolve(process.cwd(), '.env');
-if (fs.existsSync(envPath)) {
+// Load .env from root or frontend/.env if present so CF_BASE_URL and CF_BACKEND_URL work without dotenv.
+for (const envCandidate of ['.env', path.join('frontend', '.env')]) {
+  const envPath = path.resolve(process.cwd(), envCandidate);
+  if (!fs.existsSync(envPath)) continue;
   for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;

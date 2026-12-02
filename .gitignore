@@ -37,5 +37,5 @@ Thumbs.db
 # Post-commit Playwright automation runtime artifacts
 .automation/runs/
 test-reports/
-frontend/playwright-report/
-frontend/test-results/
+playwright-report/
+test-results/

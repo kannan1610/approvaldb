@@ -218,12 +218,15 @@ $commitMessage
     $aiStatusObj = Get-Content -Path (Join-Path $runDir 'ai-status.json') -Raw | ConvertFrom-Json
     Write-Log "AI status: $($aiStatusObj.status)"
 
+    $playwrightDirCfg = if ($config.playwrightDir) { $config.playwrightDir } else { '.' }
+    $playwrightRoot = if ($playwrightDirCfg -eq '.') { $repoRoot } else { Join-Path $repoRoot $playwrightDirCfg }
+
     $afterSnapshot = Get-SpecSnapshot -Dir $genDir
     $generatedTests = New-Object System.Collections.Generic.List[string]
     foreach ($file in $afterSnapshot.Keys) {
         if (-not $beforeSnapshot.ContainsKey($file) -or $beforeSnapshot[$file] -ne $afterSnapshot[$file]) {
-            $relToFrontend = $file.Substring((Join-Path $repoRoot $config.frontendDir).Length + 1) -replace '\\', '/'
-            $generatedTests.Add($relToFrontend)
+            $relToPlaywrightRoot = $file.Substring($playwrightRoot.Length + 1) -replace '\\', '/'
+            $generatedTests.Add($relToPlaywrightRoot)
         }
     }
     $generatedTests | Set-Content -Path (Join-Path $runDir 'generated-tests.txt') -Encoding UTF8
@@ -247,14 +250,13 @@ $commitMessage
         $baseUrl = $config.defaultBaseUrl
     }
 
-    $frontendPath = Join-Path $repoRoot $config.frontendDir
     $runTestsScript = Join-Path $PSScriptRoot 'run-tests.ps1'
     $genRunStatus = $null
     $regRunStatus = $null
 
     if ($aiStatusObj.status -eq 'ai-completed' -and $generatedTests.Count -gt 0) {
         Write-Log "Running generated tests..."
-        & $runTestsScript -Label 'generated' -TestFiles $generatedTests.ToArray() -RunDir $runDir -FrontendDir $frontendPath -BaseUrl $baseUrl
+        & $runTestsScript -Label 'generated' -TestFiles $generatedTests.ToArray() -RunDir $runDir -PlaywrightDir $playwrightRoot -BaseUrl $baseUrl
         $genRunStatus = Get-Content -Path (Join-Path $runDir 'generated-status.json') -Raw | ConvertFrom-Json
     }
 
@@ -263,7 +265,7 @@ $commitMessage
         $regSpecs = Get-ChildItem -Path $regDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*.spec.ts' -or $_.Name -like '*.spec.js' }
         if ($regSpecs.Count -gt 0) {
             Write-Log "Running regression suite..."
-            & $runTestsScript -Label 'regression' -RunDir $runDir -FrontendDir $frontendPath -BaseUrl $baseUrl
+            & $runTestsScript -Label 'regression' -RunDir $runDir -PlaywrightDir $playwrightRoot -BaseUrl $baseUrl
             $regRunStatus = Get-Content -Path (Join-Path $runDir 'regression-status.json') -Raw | ConvertFrom-Json
         } else {
             Write-Log "No regression .spec files found; skipping regression pass."
@@ -343,7 +345,7 @@ $commitMessage
         $bundleTestsDir = Join-Path $bundleDir 'test-cases'
         New-Item -ItemType Directory -Path $bundleTestsDir -Force | Out-Null
         foreach ($relSpec in $generatedTests) {
-            $srcSpec = Join-Path $frontendPath ($relSpec -replace '/', '\')
+            $srcSpec = Join-Path $playwrightRoot ($relSpec -replace '/', '\')
             if (Test-Path $srcSpec) {
                 Copy-Item -Path $srcSpec -Destination (Join-Path $bundleTestsDir (Split-Path $srcSpec -Leaf)) -Force
             }

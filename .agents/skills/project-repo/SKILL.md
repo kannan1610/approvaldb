@@ -17,7 +17,7 @@ description: >-
 - **Frontend**: React 18 + Vite 5 + React Router DOM v6 (`frontend/`).
   - Runs on `http://localhost:5173` (`strictPort: true` in `frontend/vite.config.js`).
   - Calls ColdFusion API via `VITE_API_BASE_URL` (`http://localhost:8500/git%20implementation%20test/index.cfm`).
-- **E2E Testing**: `@playwright/test` (`frontend/playwright.config.js`).
+- **E2E Testing**: `@playwright/test` (`playwright.config.js` at repo root).
 
 ## 2. Environment & URLs
 
@@ -44,9 +44,10 @@ Configured in `frontend/.env`:
 - `src/api/` — `client.js` (token storage + auto-refresh), `auth.js`, `users.js`, `requests.js`, `approvals.js`, `reports.js`.
 - `src/components/` — `Layout.jsx` (sidebar + topbar + API health indicator), `ProtectedRoute.jsx`, `Modal.jsx`, `StatusBadge.jsx`.
 - `src/pages/` — `LoginPage.jsx`, `DashboardPage.jsx`, `RequestsPage.jsx`, `ApprovalsPage.jsx`, `WorkflowsPage.jsx`, `UsersPage.jsx`, `ReportsPage.jsx`.
+
+### Playwright Tests (Root `tests/`)
 - `tests/generated/` — Auto-generated post-commit Playwright specs (`gen-<short>-*.spec.ts` / `.spec.js`).
 - `tests/regression/` — Curated regression Playwright specs.
-- `e2e/login-and-create-request.mjs` — Legacy standalone Playwright script (reference for selectors).
 
 ## 4. Authentication & RBAC
 
@@ -58,10 +59,10 @@ Configured in `frontend/.env`:
 ## 5. Playwright Test Conventions
 
 1. Import from `@playwright/test`: `import { test, expect } from '@playwright/test';`.
-2. Use relative paths (`await page.goto('/login')`) so `baseURL` (`CF_BASE_URL`) from `frontend/playwright.config.js` applies.
+2. Use relative paths (`await page.goto('/login')`) so `baseURL` (`CF_BASE_URL`) from `playwright.config.js` applies.
 3. For authenticated tests, sign in via `/login`:
    - Fill `#email` and `#password`, click `button[type="submit"]`.
    - Wait for URL to leave `/login` and `text=Welcome back` to appear on the dashboard.
-4. Place generated specs in `frontend/tests/generated/` using the exact prefix provided in the run prompt (e.g. `gen-<short>-<feature>.spec.ts`).
-5. Inspect existing files in `frontend/tests/` before writing new tests to avoid duplicates.
+4. Place generated specs in `tests/generated/` using the exact prefix provided in the run prompt (e.g. `gen-<short>-<feature>.spec.ts`).
+5. Inspect existing files in `tests/` before writing new tests to avoid duplicates.
 6. **Never edit application source files** (`controllers/`, `services/`, `models/`, `frontend/src/`, etc.) during test generation.

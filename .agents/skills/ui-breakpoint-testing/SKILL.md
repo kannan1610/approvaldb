@@ -15,7 +15,7 @@ Use this skill when writing or reviewing Playwright E2E tests for responsive lay
 
 ## 1. Device Breakpoints Matrix
 
-Breakpoints below match the CSS `@media` rules in `frontend/src/styles/index.css` and the default viewport in `frontend/playwright.config.js`:
+Breakpoints below match the CSS `@media` rules in `frontend/src/styles/index.css` and the default viewport in `playwright.config.js`:
 
 | Device Tier | Viewport (`width x height`) | CSS Media Rule | Expected Layout & UI Behavior |
 | :--- | :--- | :--- | :--- |
@@ -123,6 +123,6 @@ Used across `DashboardPage.jsx`, `RequestsPage.jsx`, `ApprovalsPage.jsx`, `Workf
 
 ## 4. Guardrails
 
-- Follow all conventions in `.agents/skills/project-repo/SKILL.md` (relative URLs, `/login` sign-in helper, `frontend/tests/generated/` output path).
+- Follow all conventions in `.agents/skills/project-repo/SKILL.md` (relative URLs, `/login` sign-in helper, `tests/generated/` output path).
 - **Never edit application source files** when generating tests.
 - Prefer `test.use({ viewport })` or `page.setViewportSize(...)` over resizing the OS browser window manually.
