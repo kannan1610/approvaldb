@@ -25,6 +25,10 @@ export default defineConfig({
   testDir: './tests',
   fullyParallel: false,
   retries: 0,
+  timeout: 60000,
+  expect: {
+    timeout: 10000
+  },
   reporter: [
     ['list'],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
@@ -34,6 +38,11 @@ export default defineConfig({
     baseURL,
     viewport: { width: 1366, height: 800 },
     headless: false,
+    actionTimeout: 10000,
+    navigationTimeout: 15000,
+    launchOptions: {
+      slowMo: 250
+    },
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure'
