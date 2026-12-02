@@ -57,6 +57,21 @@ component accessors="true" output="false" {
         return q.Cnt[ 1 ] > 0;
     }
 
+    public boolean function employeeCodeExists( required string employeeCode, numeric excludeUserId = 0 ) {
+        var sql = "SELECT COUNT(1) AS Cnt FROM dbo.Users WHERE LOWER(EmployeeCode) = LOWER(:employeeCode)";
+        var params = {
+            employeeCode : { value : trim( arguments.employeeCode ), cfsqltype : "cf_sql_nvarchar" }
+        };
+
+        if ( arguments.excludeUserId > 0 ) {
+            sql &= " AND UserID <> :excludeUserId";
+            params[ "excludeUserId" ] = { value : arguments.excludeUserId, cfsqltype : "cf_sql_integer" };
+        }
+
+        var q = queryExecute( sql, params, { datasource : variables.datasource } );
+        return q.Cnt[ 1 ] > 0;
+    }
+
     public struct function listUsers(
         numeric page = 1,
         numeric limit = 10,

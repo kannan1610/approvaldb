@@ -99,6 +99,12 @@ component accessors="true" output="false" {
             }
         }
 
+        if ( structKeyExists( arguments.body, "employeeCode" ) && len( trim( arguments.body.employeeCode ) ) ) {
+            if ( variables.userModel.employeeCodeExists( arguments.body.employeeCode ) ) {
+                errors[ "employeeCode" ] = "Employee code is already in use";
+            }
+        }
+
         if ( structKeyExists( arguments.body, "password" ) && len( arguments.body.password ) ) {
             structAppend( errors, variables.validationHelper.validatePasswordStrength( arguments.body.password ), true );
         }
@@ -187,6 +193,12 @@ component accessors="true" output="false" {
             data = arguments.body,
             requiredFields = [ "firstName", "lastName", "employeeCode", "phoneNumber" ]
         );
+
+        if ( structKeyExists( arguments.body, "employeeCode" ) && len( trim( arguments.body.employeeCode ) ) ) {
+            if ( variables.userModel.employeeCodeExists( arguments.body.employeeCode, arguments.userId ) ) {
+                errors[ "employeeCode" ] = "Employee code is already in use";
+            }
+        }
 
         if ( !structIsEmpty( errors ) ) {
             return {
