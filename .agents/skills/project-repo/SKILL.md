@@ -53,8 +53,12 @@ Configured in `frontend/.env`:
 
 - **JWT Auth**: Login via `POST /api/v1/auth/login` returns `accessToken`, `refreshToken`, and `user` (`roles`, `permissions`).
 - **Default Dev Admin**: `admin@workflow.local` / `Admin@123`.
-- **RBAC**: Routes and UI elements check permissions via `hasPermission(perm)` (e.g. `USER_VIEW` gates `/users` and the "Users & Roles" nav link).
+- **Roles**: `Admin`, `Employee` (regular user), `Manager`, `HR`, `Finance` (`database/seeders/roles.sql`).
+- **RBAC**:
+  - Routes and UI elements check permissions via `hasPermission(perm)` (e.g. `USER_VIEW` gates `/users`, `/inactive-users`, and their nav links) and roles via `hasRole(role)`.
+  - **Admin-only user removal**: Deactivating active users (`UsersPage.jsx`, `DELETE /api/v1/users/:id`) and permanently deleting inactive users (`InactiveUsersPage.jsx`, `DELETE /api/v1/users/:id/permanent`) require the `Admin` role (`requireAnyRole([ROLES.ADMIN])` in `controllers/api/users.cfc`). Non-Admin roles must not see delete/deactivate buttons or succeed via API (`403 Forbidden`).
 - **Protected Routes**: Unauthenticated visits to `/` or any child route redirect to `/login`.
+- **Multi-Role Testing**: When testing role-gated features, verify behavior across **Employee (user)**, **Manager**, and **Admin** levels. Because only `admin@workflow.local` is seeded by default, tests can sign in as Admin to create/provision temporary `Employee` and `Manager` test users (or mock `/api/v1/auth/login` & `/api/v1/auth/me` for UI-only visibility checks) and clean them up afterward.
 
 ## 5. Playwright Test Conventions
 

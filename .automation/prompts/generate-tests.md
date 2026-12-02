@@ -11,6 +11,7 @@ You are generating automated Playwright E2E tests for a recent commit in the **W
 ## Conventions
 
 - **Auth**: Sign in via `/login` (`#email`: `admin@workflow.local`, `#password`: `Admin@123`, click `button[type="submit"]`, wait to leave `/login` and see `text=Welcome back`).
+- **Multi-Role Coverage**: When RBAC, permissions, or role-gated actions (`users.cfc`, `UsersPage.jsx`, `InactiveUsersPage.jsx`, `approvals`, `workflows`, `AuthorizationMiddleware.cfc`) are affected, test across **Employee (user)**, **Manager**, and **Admin** role levels (verifying both allowed flows and hidden UI / `403` API enforcement).
 - **Routes**: Use relative paths (`await page.goto('/requests')`) so `baseURL` from `playwright.config.js` applies.
 
 ## Instructions
