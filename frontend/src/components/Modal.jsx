@@ -6,7 +6,7 @@ export default function Modal({ isOpen, onClose, title, children, footer }) {
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
+      <div className="modal-panel" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h3 style={{ fontSize: '1.05rem', fontWeight: 700 }}>{title}</h3>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onClose} aria-label="Close">
