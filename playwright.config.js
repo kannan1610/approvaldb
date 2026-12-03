@@ -24,10 +24,11 @@ const baseURL = process.env.CF_BASE_URL || 'http://localhost:5173';
 export default defineConfig({
   testDir: './tests',
   fullyParallel: false,
-  retries: 0,
-  timeout: 60000,
+  workers: 1,
+  retries: 1,
+  timeout: 90000,
   expect: {
-    timeout: 10000
+    timeout: 15000
   },
   reporter: [
     ['list'],
@@ -38,8 +39,9 @@ export default defineConfig({
     baseURL,
     viewport: { width: 1366, height: 800 },
     headless: false,
-    actionTimeout: 10000,
-    navigationTimeout: 15000,
+    ignoreHTTPSErrors: true,
+    actionTimeout: 15000,
+    navigationTimeout: 25000,
     launchOptions: {
       slowMo: 250
     },

@@ -10,7 +10,16 @@ You are generating automated Playwright E2E tests for a recent commit in the **W
 
 ## Conventions
 
-- **Auth**: Sign in via `/login` (`#email`: `admin@workflow.local`, `#password`: `Admin@123`, click `button[type="submit"]`, wait to leave `/login` and see `text=Welcome back`).
+- **Auth & Context Isolation**:
+  - Sign in via `/login` (`#email`: `admin@workflow.local`, `#password`: `Admin@123`, click `button[type="submit"]`, wait to leave `/login` and see `text=Welcome back`).
+  - Always ensure a clean browser context when switching users/roles: use `await browser.newContext()` (and close it in `finally`) or clear cookies/storage (`await context.clearCookies(); await page.evaluate(() => localStorage.clear());`) before navigating to `/login`.
+  - After navigating (`await page.goto('/...')`), wait for the page's primary heading/table/form and any loading indicator to settle before interacting.
+- **Reliable Form Filling**:
+  - **Scope to active modal/form**: When a modal opens, scope field locators to the active modal (e.g., `const modal = page.locator('.modal, [role="dialog"]').last(); await modal.waitFor({ state: 'visible' });`) so background page inputs with matching names are never targeted accidentally.
+  - **Wait & fill controlled inputs**: Before filling an `<input>` or `<textarea>`, wait for it to be visible and enabled (`await field.waitFor({ state: 'visible' })`), `scrollIntoViewIfNeeded()`, and use `await field.fill(value)`. For critical fields, verify `await expect(field).toHaveValue(value)` or use `clear()` + `fill()` if an input has a pre-populated value.
+  - **Native `<select>` vs `react-select`**: Use `selectOption()` only for native `<select>` elements. For `react-select` (`MultiSelect` / custom dropdowns), click the control (`.react-select__control` or `[class*="-control"]`), wait for the menu/options, and click the target `[role="option"]` (or type into the inner `input` and press `Enter`).
+  - **Unique test data**: Use a timestamp suffix (e.g., `const uid = Date.now();`) for emails, employee codes, and names so repeated test runs never collide with existing records.
+  - **Submit & async wait**: Wait for the save/submit API response (`Promise.all([page.waitForResponse(...), submitBtn.click()])`) or modal close/toast confirmation rather than fixed `waitForTimeout` sleeps. Handle SweetAlert2 (`.swal2-confirm`) by waiting for it to be visible before clicking.
 - **Multi-Role Coverage**: When RBAC, permissions, or role-gated actions (`users.cfc`, `UsersPage.jsx`, `InactiveUsersPage.jsx`, `approvals`, `workflows`, `AuthorizationMiddleware.cfc`) are affected, test across **Employee (user)**, **Manager**, and **Admin** role levels (verifying both allowed flows and hidden UI / `403` API enforcement).
 - **Routes**: Use relative paths (`await page.goto('/requests')`) so `baseURL` from `playwright.config.js` applies.
 
