@@ -23,7 +23,7 @@ You are generating automated Playwright E2E tests for a recent commit in the **W
   - **Verify removed/hidden fields**: Assert `toHaveCount(0)` for any fields required to be removed and verify they are absent from the submitted request payload.
   - **Verify persisted outcome**: Wait for the `POST`/`PUT` API response (`Promise.all([page.waitForResponse(...), submitBtn.click()])`), assert `response.ok()`, verify the modal closes or success toast appears, and assert the created/updated values appear in the UI.
   - **Native `<select>` vs `react-select`**: Use `selectOption()` only for native `<select>` elements. For `react-select` (`MultiSelect`), click `.react-select__control` (or `[class*="-control"]`), wait for options, and click the target `[role="option"]`.
-  - **Strict-mode safe headings**: Use `page.getByRole('heading', { name: '...' })` or `page.locator('h2').filter({ hasText: '...' })` instead of bare `page.locator('h2')`.
+  - **Strict-mode safe headings & links**: Use `page.getByRole('heading', { name: '...' })` or `page.locator('h2').filter({ hasText: '...' })` instead of bare `page.locator('h2')`. For sidebar nav links, use `.nav-link[href="/..."]` instead of `a[href="/..."]` (Dashboard quick-action buttons share the same `href`).
   - **Unique test data**: Always use a timestamp suffix (`const uid = Date.now();`) for emails, employee codes, and names. Handle SweetAlert2 (`.swal2-confirm`) by waiting for it to be visible before clicking.
 - **Routes**: Use relative paths (`await page.goto('/requests')`) so `baseURL` from `playwright.config.js` applies.
 
