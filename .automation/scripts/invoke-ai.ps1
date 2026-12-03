@@ -42,54 +42,66 @@ if ($PromptPath.StartsWith($RepoRoot, [System.StringComparison]::OrdinalIgnoreCa
 }
 $promptInstruction = "Read and follow all instructions in $relPromptPath"
 
-$psi = New-Object System.Diagnostics.ProcessStartInfo
-$psi.FileName = $agyExe
-$psi.WorkingDirectory = $RepoRoot
-$psi.UseShellExecute = $false
-$psi.CreateNoWindow = $true
-$psi.RedirectStandardInput = $true
-$psi.RedirectStandardOutput = $true
-$psi.RedirectStandardError = $true
-$psi.Arguments = "-p `"$promptInstruction`" --effort low --disable-slash-commands --output-format text --dangerously-skip-permissions"
+$maxAttempts = 2
+for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $agyExe
+    $psi.WorkingDirectory = $RepoRoot
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.Arguments = "-p `"$promptInstruction`" --effort medium --disable-slash-commands --output-format text --dangerously-skip-permissions"
 
-$proc = New-Object System.Diagnostics.Process
-$proc.StartInfo = $psi
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo = $psi
 
-try {
-    [void]$proc.Start()
-    # Close stdin immediately so agy never blocks waiting for interactive input.
-    $proc.StandardInput.Close()
+    try {
+        [void]$proc.Start()
+        # Close stdin immediately so agy never blocks waiting for interactive input.
+        $proc.StandardInput.Close()
 
-    $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
-    $stderrTask = $proc.StandardError.ReadToEndAsync()
+        $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+        $stderrTask = $proc.StandardError.ReadToEndAsync()
 
-    $finished = $proc.WaitForExit($TimeoutSeconds * 1000)
-    if (-not $finished) {
-        try { $proc.Kill() } catch {}
-        $partialOut = ($stdoutTask.GetAwaiter().GetResult() + "`r`n" + $stderrTask.GetAwaiter().GetResult()).Trim()
-        $partialOut | Set-Content -Path $outputPath -Encoding UTF8
-        Write-AiStatus -Status 'ai-timeout' -Message "agy timed out after $TimeoutSeconds seconds" -ExitCode 124
-        return
-    }
-
-    # Ensure async stream readers flush after process exit.
-    $proc.WaitForExit()
-    $stdout = $stdoutTask.GetAwaiter().GetResult()
-    $stderr = $stderrTask.GetAwaiter().GetResult()
-    $outputText = @($stdout, $stderr) -join "`r`n"
-    $outputText.Trim() | Set-Content -Path $outputPath -Encoding UTF8
-
-    $exitCode = $proc.ExitCode
-    if ($exitCode -ne 0) {
-        if ($outputText -match '(?i)(auth|login|unauthorized|not authenticated|401)') {
-            Write-AiStatus -Status 'ai-auth-required' -Message 'agy authentication required' -ExitCode $exitCode
-        } else {
-            Write-AiStatus -Status 'ai-failed' -Message "agy exited with code $exitCode" -ExitCode $exitCode
+        $finished = $proc.WaitForExit($TimeoutSeconds * 1000)
+        if (-not $finished) {
+            try { $proc.Kill() } catch {}
+            $partialOut = ($stdoutTask.GetAwaiter().GetResult() + "`r`n" + $stderrTask.GetAwaiter().GetResult()).Trim()
+            $partialOut | Set-Content -Path $outputPath -Encoding UTF8
+            if ($attempt -lt $maxAttempts) {
+                Start-Sleep -Seconds 2
+                continue
+            }
+            Write-AiStatus -Status 'ai-timeout' -Message "agy timed out after $TimeoutSeconds seconds (attempts=$attempt)" -ExitCode 124
+            return
         }
-        return
-    }
 
-    Write-AiStatus -Status 'ai-completed' -Message 'agy completed successfully' -ExitCode 0
-} finally {
-    $proc.Dispose()
+        # Ensure async stream readers flush after process exit.
+        $proc.WaitForExit()
+        $stdout = $stdoutTask.GetAwaiter().GetResult()
+        $stderr = $stderrTask.GetAwaiter().GetResult()
+        $outputText = @($stdout, $stderr) -join "`r`n"
+        $outputText.Trim() | Set-Content -Path $outputPath -Encoding UTF8
+
+        $exitCode = $proc.ExitCode
+        if ($exitCode -ne 0) {
+            if ($outputText -match '(?i)(auth|login|unauthorized|not authenticated|401)') {
+                Write-AiStatus -Status 'ai-auth-required' -Message 'agy authentication required' -ExitCode $exitCode
+                return
+            }
+            if ($attempt -lt $maxAttempts) {
+                Start-Sleep -Seconds 2
+                continue
+            }
+            Write-AiStatus -Status 'ai-failed' -Message "agy exited with code $exitCode (attempts=$attempt)" -ExitCode $exitCode
+            return
+        }
+
+        Write-AiStatus -Status 'ai-completed' -Message "agy completed successfully (attempt=$attempt)" -ExitCode 0
+        return
+    } finally {
+        $proc.Dispose()
+    }
 }

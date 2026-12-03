@@ -140,6 +140,7 @@ try {
     $rawChanges | Set-Content -Path $changedFilesPath -Encoding UTF8
 
     $relevantFiles = New-Object System.Collections.Generic.List[string]
+    $existingChangedFiles = New-Object System.Collections.Generic.List[string]
     $ignoredFiles = New-Object System.Collections.Generic.List[string]
     $deletedFiles = New-Object System.Collections.Generic.List[string]
 
@@ -150,11 +151,6 @@ try {
         $filePath = if ($parts.Count -ge 3) { $parts[2] } else { $parts[1] }
         $normPath = $filePath -replace '\\', '/'
 
-        if ($statusCode.StartsWith('D')) {
-            $deletedFiles.Add($normPath)
-            continue
-        }
-
         $isIgnored = $false
         foreach ($folder in $config.ignoredFolders) {
             $prefix = ($folder -replace '\\', '/').TrimEnd('/') + '/'
@@ -163,20 +159,34 @@ try {
                 break
             }
         }
+        $ext = [System.IO.Path]::GetExtension($normPath).ToLowerInvariant()
+        $isRelevantExt = ($config.relevantExtensions -contains $ext)
+
+        if ($statusCode.StartsWith('D')) {
+            $deletedFiles.Add($normPath)
+            if (-not $isIgnored -and $isRelevantExt) {
+                $existingChangedFiles.Add($normPath)
+            }
+            continue
+        }
+
         if ($isIgnored) {
             $ignoredFiles.Add($normPath)
             continue
         }
 
-        $ext = [System.IO.Path]::GetExtension($normPath).ToLowerInvariant()
-        if ($config.relevantExtensions -contains $ext) {
+        if ($isRelevantExt) {
             $relevantFiles.Add($normPath)
+            if (-not $statusCode.StartsWith('A')) {
+                $existingChangedFiles.Add($normPath)
+            }
         } else {
             $ignoredFiles.Add($normPath)
         }
     }
 
-    Write-Log "Relevant: $($relevantFiles.Count), Ignored: $($ignoredFiles.Count), Deleted: $($deletedFiles.Count)"
+    $hasExistingFunctionalityChanges = ($existingChangedFiles.Count -gt 0)
+    Write-Log "Relevant: $($relevantFiles.Count), ExistingChanged: $($existingChangedFiles.Count), Ignored: $($ignoredFiles.Count), Deleted: $($deletedFiles.Count)"
 
     $summaryPath = Join-Path $runDir 'summary.md'
 
@@ -263,6 +273,7 @@ try {
 - **Max Generated Tests**: $($config.maxGeneratedTestsPerCommit)
 - **AI Notes Output Path**: ``.automation/runs/$hash/ai-notes.md``
 - **Jira Ticket(s) from Commit**: $ticketSummaryText
+- **Existing Functionality Changed**: $($hasExistingFunctionalityChanges.ToString().ToLowerInvariant())
 
 ### Relevant Changed Files
 $($relevantFiles | ForEach-Object { "- ``$_``" } | Out-String)
@@ -324,7 +335,7 @@ $commitMessage
         $genRunStatus = Get-Content -Path (Join-Path $runDir 'generated-status.json') -Raw | ConvertFrom-Json
     }
 
-    if ($config.runRegressionAfterGeneration) {
+    if ($config.runRegressionAfterGeneration -and $hasExistingFunctionalityChanges) {
         $regDir = Join-Path $repoRoot ($config.regressionTestsDir -replace '/', '\')
         $regSpecs = Get-ChildItem -Path $regDir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*.spec.ts' -or $_.Name -like '*.spec.js' }
         if ($regSpecs.Count -gt 0) {
@@ -334,6 +345,8 @@ $commitMessage
         } else {
             Write-Log "No regression .spec files found; skipping regression pass."
         }
+    } elseif ($config.runRegressionAfterGeneration) {
+        Write-Log "No existing functionality modified/deleted; skipping regression pass."
     }
 
     $finalStatus = 'passed'
