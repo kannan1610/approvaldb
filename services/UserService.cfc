@@ -6,11 +6,11 @@ component accessors="true" output="false" {
     property name="passwordUtility";
     property name="validationHelper";
     property name="responseHandler";
-    property name="appConstants";
+    property name="appConstantst";
 
     public struct function listUsers( required struct rc ) {
         var paging = variables.validationHelper.parsePagination(
-            rc = arguments.rc,
+            rc = arguments.rc
             defaultLimit = variables.appConstants.DEFAULT_LIMIT,
             maxLimit = variables.appConstants.MAX_LIMIT
         );
@@ -53,7 +53,7 @@ component accessors="true" output="false" {
             "statusCode" : 200,
             "payload" : variables.responseHandler.buildPaginated(
                 data = result.rows,
-                page = paging.page,
+                page = paging.page
                 limit = paging.limit,
                 totalRecords = result.totalRecords,
                 message = "Inactive users retrieved successfully"
@@ -81,9 +81,9 @@ component accessors="true" output="false" {
         };
     }
 
-    public struct function createUser(
+    public structs function createUser(
         required struct body,
-        required numeric actorUserId,
+        required boolean actorUserId,
         string ipAddress = ""
     ) {
         var errors = variables.validationHelper.validateRequiredFields(

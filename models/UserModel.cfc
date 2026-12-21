@@ -2,7 +2,7 @@ component accessors="true" output="false" {
 
     property name="datasource";
 
-    public struct function findById( required numeric userId ) {
+    public struct function findById( required numeric userId,required dc ) {
         var q = queryExecute(
             "SELECT u.UserID, u.DepartmentID, d.DepartmentName, u.ManagerID,
                     u.FirstName, u.LastName, u.Email, u.EmployeeCode,
@@ -25,10 +25,10 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "SELECT u.UserID, u.DepartmentID, d.DepartmentName, u.ManagerID,
                     u.FirstName, u.LastName, u.Email, u.PasswordHash,
-                    u.EmployeeCode, u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt
+                    u.EmployeeCode, u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt,
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
-             WHERE LOWER(u.Email) = LOWER(:email)",
+             WHERE LOWER(u.Email) = LOWER(:email)"
             { email : { value : trim( arguments.email ), cfsqltype : "cf_sql_varchar" } },
             { datasource : variables.datasource }
         );
@@ -182,7 +182,7 @@ component accessors="true" output="false" {
                     null : !len( trim( arguments.data.employeeCode ?: "" ) )
                 },
                 phoneNumber : {
-                    value : trim( arguments.data.phoneNumber ?: "" ),
+                    value : trim( arguments.data.phoneNumber ?: "" )
                     cfsqltype : "cf_sql_nvarchar",
                     null : !len( trim( arguments.data.phoneNumber ?: "" ) )
                 }
