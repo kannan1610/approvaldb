@@ -1,194 +1,173 @@
-# Auto status labels for pull requests
-#
-#   New Request        -> PR opened or reopened
-#   Question           -> reviewer (not the PR author) writes a comment or review comment with a "?"
-#   Changes Requested  -> reviewer submits "Request changes"   (wins over Question)
-#   Approved           -> reviewer submits "Approve"
-#   Merge Completed    -> PR merged
-#
-# Only ONE of these five status labels is on a PR at a time.
-# Closed without merging: all status labels are removed.
-# Any other label on the PR (bug, Backend, Client Request ...) is never touched.
 
-name: PR status labels
+name: Multi-Language Code Review
 
+# Run on PRs targeting any branch,
+# and allow manual execution.
 on:
   pull_request:
-    types: [opened, reopened, closed]
-  pull_request_review:
-    types: [submitted]
-  pull_request_review_comment:
-    types: [created]
-  issue_comment:
-    types: [created]
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
 
+  workflow_dispatch:
+
+# Default permissions
 permissions:
   contents: read
-  issues: write
+  checks: write
   pull-requests: write
+  statuses: write
 
-# Run one at a time per PR so labels don't overwrite each other
 concurrency:
-  group: pr-status-labels-${{ github.event.pull_request.number || github.event.issue.number }}
-  cancel-in-progress: false
+  group: code-review-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  set-label:
+
+  # ==========================================
+  # JOB 1: JAVASCRIPT / JSX / CSS / HTML REVIEW
+  # ==========================================
+
+  frontend-review:
+    name: Frontend Code Review
     runs-on: ubuntu-latest
+
     steps:
-      - name: Update status label
-        uses: actions/github-script@v7
+      - name: Checkout Repository
+        uses: actions/checkout@v4
         with:
-          script: |
-            // ---------- Labels: change names / colors here ----------
-            const STATUS = {
-              NEW:      { name: 'New Request',       color: '0E8A16', description: 'Newly opened pull request' },
-              CHANGES:  { name: 'Changes Requested', color: 'D93F0B', description: 'Reviewer found issues to fix' },
-              QUESTION: { name: 'Question',          color: '1D76DB', description: 'Reviewer asked a question' },
-              APPROVED: { name: 'Approved',          color: '006B75', description: 'Reviewer approved the pull request' },
-              MERGED:   { name: 'Merge Completed',   color: '5319E7', description: 'Pull request has been merged' },
-            };
-            const statusNames = Object.values(STATUS).map(s => s.name);
-            const statusNamesLower = statusNames.map(s => s.toLowerCase());
+          fetch-depth: 0
 
-            // ---------- Helpers ----------
-            const { owner, repo } = context.repo;
-            const payload = context.payload;
-            const issue_number = payload.pull_request
-              ? payload.pull_request.number
-              : payload.issue.number;
+      - name: Run Super-Linter
+        uses: super-linter/super-linter@v9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-            async function ensureLabel(label) {
-              try {
-                await github.rest.issues.getLabel({ owner, repo, name: label.name });
-              } catch (e) {
-                if (e.status === 404) {
-                  await github.rest.issues.createLabel({
-                    owner, repo,
-                    name: label.name,
-                    color: label.color,
-                    description: label.description,
-                  });
-                } else {
-                  throw e;
-                }
-              }
-            }
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
-            async function currentStatusLabels() {
-              const { data } = await github.rest.issues.listLabelsOnIssue({
-                owner, repo, issue_number, per_page: 100,
-              });
-              return data.map(l => l.name).filter(n => statusNamesLower.includes(n.toLowerCase()));
-            }
+          VALIDATE_ALL_CODEBASE: true
+          FILTER_REGEX_EXCLUDE: (frontend/dist|framework|playwright-report|test-results|test-reports|logs|uploads)/.*
 
-            async function setStatusLabel(label, reason) {
-              await ensureLabel(label);
-              const current = await currentStatusLabels();
-              for (const name of current) {
-                if (name.toLowerCase() !== label.name.toLowerCase()) {
-                  await github.rest.issues.removeLabel({ owner, repo, issue_number, name });
-                }
-              }
-              const hasTargetLabel = current.some(name => name.toLowerCase() === label.name.toLowerCase());
-              if (!hasTargetLabel) {
-                await github.rest.issues.addLabels({
-                  owner, repo, issue_number, labels: [label.name],
-                });
-              }
-              core.info(`PR #${issue_number}: set "${label.name}" (${reason})`);
-            }
+          VALIDATE_JAVASCRIPT_ES: true
+          VALIDATE_CSS: true
+          VALIDATE_HTML: true
 
-            async function clearStatusLabels(reason) {
-              const current = await currentStatusLabels();
-              for (const name of current) {
-                await github.rest.issues.removeLabel({ owner, repo, issue_number, name });
-              }
-              core.info(`PR #${issue_number}: cleared status labels (${reason})`);
-            }
+          VALIDATE_JSON: true
+          VALIDATE_YAML: true
+          VALIDATE_MARKDOWN: true
+          VALIDATE_XML: true
 
-            // A question = a "?" left after removing code blocks, inline code and URLs
-            function hasQuestion(text) {
-              if (!text) return false;
-              const cleaned = text
-                .replace(/```[\s\S]*?```/g, ' ')
-                .replace(/`[^`]*`/g, ' ')
-                .replace(/https?:\/\/\S+/g, ' ');
-              return cleaned.includes('?');
-            }
+          # Save Super-Linter output for artifact upload
+          SAVE_SUPER_LINTER_OUTPUT: true
 
-            const event = context.eventName;
-            const action = payload.action;
+      - name: Upload Frontend Review Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-review-report
+          path: super-linter-output
+          if-no-files-found: ignore
 
-            // ---------- 1. PR opened / reopened / closed ----------
-            if (event === 'pull_request') {
-              if (action === 'opened' || action === 'reopened') {
-                return setStatusLabel(STATUS.NEW, `PR ${action}`);
-              }
-              if (action === 'closed') {
-                if (payload.pull_request.merged) {
-                  return setStatusLabel(STATUS.MERGED, 'PR merged');
-                }
-                return clearStatusLabels('PR closed without merge');
-              }
-              return;
-            }
 
-            // ---------- 2. Review submitted (Approve / Request changes / Comment) ----------
-            if (event === 'pull_request_review') {
-              const pr = payload.pull_request;
-              const review = payload.review;
+  # ==========================================
+  # JOB 2: FRONTEND BUILD CHECK
+  # ==========================================
 
-              if (pr.state === 'closed') return core.info('PR is closed, ignoring review');
-              if (review.user.type === 'Bot') return core.info('Bot review, ignored');
-              if (review.user.login === pr.user.login) return core.info('Review by PR author, ignored');
+  frontend-build:
+    name: Frontend Build Check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
 
-              const state = review.state.toLowerCase();
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-              if (state === 'changes_requested') {
-                return setStatusLabel(STATUS.CHANGES, `${review.user.login} requested changes`);
-              }
-              if (state === 'approved') {
-                return setStatusLabel(STATUS.APPROVED, `${review.user.login} approved`);
-              }
-              if (state === 'commented' && hasQuestion(review.body)) {
-                return setStatusLabel(STATUS.QUESTION, `${review.user.login} asked a question in a review`);
-              }
-              return core.info(`Review state "${state}" needs no label change`);
-            }
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
 
-            // ---------- 3. Comments (conversation box and line comments) ----------
-            if (event === 'issue_comment' || event === 'pull_request_review_comment') {
-              let prAuthor, prClosed;
+      - name: Install Dependencies
+        run: npm ci
 
-              if (event === 'issue_comment') {
-                if (!payload.issue.pull_request) return core.info('Comment is on an issue, not a PR');
-                prAuthor = payload.issue.user.login;
-                prClosed = payload.issue.state === 'closed';
-              } else {
-                prAuthor = payload.pull_request.user.login;
-                prClosed = payload.pull_request.state === 'closed';
-              }
+      - name: Build Frontend
+        run: npm run build
 
-              const comment = payload.comment;
 
-              if (prClosed) return core.info('PR is closed, ignoring comment');
-              if (comment.user.type === 'Bot') return core.info('Bot comment, ignored');
-              if (comment.user.login === prAuthor) return core.info('Comment by PR author, ignored');
-              if (!hasQuestion(comment.body)) return core.info('No question in comment');
+  # ==========================================
+  # JOB 2: COLDFUSION REVIEW
+  # ==========================================
 
-              // Line comments sent together with an Approve / Request changes review:
-              // let the review event decide, so Question can't overwrite it.
-              if (event === 'pull_request_review_comment' && comment.pull_request_review_id) {
-                const { data: rev } = await github.rest.pulls.getReview({
-                  owner, repo,
-                  pull_number: issue_number,
-                  review_id: comment.pull_request_review_id,
-                });
-                if (['CHANGES_REQUESTED', 'APPROVED'].includes(rev.state)) {
-                  return core.info(`Line comment belongs to a ${rev.state} review, skipped`);
-                }
-              }
+  cfml-review:
+    name: ColdFusion Code Review
+    runs-on: ubuntu-latest
 
-              return setStatusLabel(STATUS.QUESTION, `${comment.user.login} asked a question`);
-            }
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Run CFLint
+        uses: csperando/cflint-action@v1
+        with:
+          folder-to-lint: .
+
+      - name: Upload CFML Review Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cfml-review-report
+          path: cflint-result.html
+          if-no-files-found: ignore
+
+
+  # ==========================================
+  # JOB 3: REVIEW SUMMARY
+  # ==========================================
+
+  review-summary:
+    name: Code Review Summary
+    runs-on: ubuntu-latest
+
+    needs:
+      - frontend-review
+      - frontend-build
+      - cfml-review
+
+    if: always()
+
+    steps:
+      - name: Generate Review Summary
+        env:
+          FRONTEND_RESULT: ${{ needs.frontend-review.result }}
+          BUILD_RESULT: ${{ needs.frontend-build.result }}
+          CFML_RESULT: ${{ needs.cfml-review.result }}
+        run: |
+          echo "## Code Review Summary" >> $GITHUB_STEP_SUMMARY
+
+          echo "| Review | Result |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|" >> $GITHUB_STEP_SUMMARY
+
+          echo "| Frontend Lint | $FRONTEND_RESULT |" >> $GITHUB_STEP_SUMMARY
+          echo "| Frontend Build | $BUILD_RESULT |" >> $GITHUB_STEP_SUMMARY
+          echo "| ColdFusion | $CFML_RESULT |" >> $GITHUB_STEP_SUMMARY
+
+          if [ "$FRONTEND_RESULT" != "success" ] || \
+             [ "$BUILD_RESULT" != "success" ] || \
+             [ "$CFML_RESULT" != "success" ]; then
+            echo "Code review has failures."
+            exit 1
+          fi
+
+          echo "All code review checks passed!"
