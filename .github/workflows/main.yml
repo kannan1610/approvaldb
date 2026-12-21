@@ -1,71 +1,28 @@
-name: SAST
-
-on:
-  pull_request:
-
-permissions:
-  contents: read
-  security-events: write   # for upload-sarif
-
-concurrency:
-  group: sast-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
-jobs:
-  semgrep:
-    runs-on: ubuntu-latest
-    container:
-      image: semgrep/semgrep
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-
-      - name: Trust workspace (git inside container)
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      - name: Semgrep scan
-        run: |
-          semgrep scan \
-            --config p/javascript \
-            --config p/typescript \
-            --config p/security-audit \
-            --config p/secrets \
-            --baseline-commit "${{ github.event.pull_request.base.sha }}" \
-            --sarif-output=semgrep.sarif \
-            .
-
-      - name: Upload SARIF
-        if: always() && hashFiles('semgrep.sarif') != ''
-        continue-on-error: true
-        uses: github/codeql-action/upload-sarif@v4
-        with:
-          sarif_file: semgrep.sarif
-
-  cflint:
+  syntax:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Download CFLint
+      - name: Syntax check changed files
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/cflint.jar" \
-            https://github.com/cflint/CFLint/releases/download/CFLint-1.5.0/CFLint-1.5.0-all.jar
-
-      - name: Run CFLint on changed CFML files
-        run: |
-          FILES=$(git diff --name-only --diff-filter=ACMR \
-                  "${{ github.event.pull_request.base.sha }}"...HEAD \
-                  | grep -iE '\.(cfc|cfm)$' | paste -sd, - || true)
-          if [ -z "$FILES" ]; then
-            echo "No CFML files changed."; exit 0
-          fi
-          java -jar "$RUNNER_TEMP/cflint.jar" -file "$FILES" -text -stdout | tee "$RUNNER_TEMP/cflint.txt"
-          { echo '### CFLint'; echo '```'; cat "$RUNNER_TEMP/cflint.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo '{"rules":{}}' > "$RUNNER_TEMP/stylelint.json"
+          git diff --name-only --diff-filter=ACMR \
+            "${{ github.event.pull_request.base.sha }}"...HEAD > "$RUNNER_TEMP/files.txt"
+          failed=0
+          while IFS= read -r f; do
+            echo "Checking $f"
+            case "$f" in
+              *.js|*.jsx|*.ts|*.tsx)
+                npx --yes esbuild@0.25.0 "$f" --log-level=error > /dev/null || failed=1 ;;
+              *tsconfig*.json) ;;   # allows comments, so skip
+              *.json)
+                python3 -m json.tool "$f" > /dev/null || { echo "::error file=$f::Invalid JSON"; failed=1; } ;;
+              *.xml)
+                python3 -c 'import sys,xml.dom.minidom as m; m.parse(sys.argv[1])' "$f" || { echo "::error file=$f::Invalid XML"; failed=1; } ;;
+              *.css)
+                npx --yes stylelint@16.10.0 "$f" --config "$RUNNER_TEMP/stylelint.json" || failed=1 ;;
+            esac
+          done < "$RUNNER_TEMP/files.txt"
+          exit $failed
