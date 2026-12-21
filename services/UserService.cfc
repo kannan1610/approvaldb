@@ -217,8 +217,6 @@ component accessors="true" output="false" {
             "managerId" : structKeyExists( arguments.body, "managerId" ) ? ( arguments.body.managerId ?: "" ) : ( existingUser.managerId ?: "" ),
             "employeeCode" : structKeyExists( arguments.body, "employeeCode" ) ? ( arguments.body.employeeCode ?: "" ) : ( existingUser.employeeCode ?: "" ),
             "phoneNumber" : structKeyExists( arguments.body, "phoneNumber" ) ? ( arguments.body.phoneNumber ?: "" ) : ( existingUser.phoneNumber ?: "" ),
-            "address" : structKeyExists( arguments.body, "address" ) ? ( arguments.body.address ?: "" ) : ( existingUser.address ?: "" ),
-            "pincode" : structKeyExists( arguments.body, "pincode" ) ? ( arguments.body.pincode ?: "" ) : ( existingUser.pincode ?: "" ),
             "isActive" : structKeyExists( arguments.body, "isActive" ) ? arguments.body.isActive : existingUser.isActive
         };
 
