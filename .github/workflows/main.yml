@@ -1,4 +1,4 @@
-git coname: SAST
+name: SAST
 
 on:
   pull_request:          # all branches, all PRs
@@ -19,8 +19,6 @@ jobs:
       image: semgrep/semgrep
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0    # needed for merge-base in git diff
         with:
           fetch-depth: 0    # needed for baseline comparison
 
