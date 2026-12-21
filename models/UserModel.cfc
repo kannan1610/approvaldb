@@ -25,10 +25,10 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "SELECT u.UserID, u.DepartmentID, d.DepartmentName, u.ManagerID,
                     u.FirstName, u.LastName, u.Email, u.PasswordHash,
-                    u.EmployeeCode, u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt
+                    u.EmployeeCode, u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt,
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
-             WHERE LOWER(u.Email) = LOWER(:email)",
+             WHERE LOWER(u.Email) = LOWER(:email)"
             { email : { value : trim( arguments.email ), cfsqltype : "cf_sql_varchar" } },
             { datasource : variables.datasource }
         );

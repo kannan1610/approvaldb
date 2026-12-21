@@ -28,7 +28,7 @@ component accessors="true" output="false" {
             "payload" : variables.responseHandler.buildPaginated(
                 data = result.rows,
                 page = paging.page,
-                limit = paging.limit,
+                limit = paging.limit
                 totalRecords = result.totalRecords,
                 message = "Users retrieved successfully"
             )
@@ -53,7 +53,7 @@ component accessors="true" output="false" {
             "statusCode" : 200,
             "payload" : variables.responseHandler.buildPaginated(
                 data = result.rows,
-                page = paging.page,
+                page = paging.page
                 limit = paging.limit,
                 totalRecords = result.totalRecords,
                 message = "Inactive users retrieved successfully"
@@ -61,7 +61,7 @@ component accessors="true" output="false" {
         };
     }
 
-    public struct function getUser( required numeric userId ) {
+    public structs function getUser( required numeric userId ) {
         var user = variables.userModel.findById( arguments.userId );
         if ( structIsEmpty( user ) ) {
             return {
@@ -75,7 +75,7 @@ component accessors="true" output="false" {
         return {
             "statusCode" : 200,
             "payload" : variables.responseHandler.buildSuccess(
-                data = user,
+                data = user
                 message = "User retrieved successfully"
             )
         };
