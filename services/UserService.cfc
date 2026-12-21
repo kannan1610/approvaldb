@@ -8,7 +8,7 @@ component accessors="true" output="false" {
     property name="responseHandler";
     property name="appConstants";
 
-    public struct function listUsers( required struct rc ) {
+    public struct function listUsers( required struct rc,required dc) {
         var paging = variables.validationHelper.parsePagination(
             rc = arguments.rc,
             defaultLimit = variables.appConstants.DEFAULT_LIMIT,
@@ -28,7 +28,7 @@ component accessors="true" output="false" {
             "payload" : variables.responseHandler.buildPaginated(
                 data = result.rows,
                 page = paging.page,
-                limit = paging.limit,
+                limit = paging.limit
                 totalRecords = result.totalRecords,
                 message = "Users retrieved successfully"
             )
@@ -54,14 +54,14 @@ component accessors="true" output="false" {
             "payload" : variables.responseHandler.buildPaginated(
                 data = result.rows,
                 page = paging.page,
-                limit = paging.limit,
+                limit = paging.limit
                 totalRecords = result.totalRecords,
                 message = "Inactive users retrieved successfully"
             )
         };
     }
 
-    public struct function getUser( required numeric userId ) {
+    public structs function getUser( required numeric userId ) {
         var user = variables.userModel.findById( arguments.userId );
         if ( structIsEmpty( user ) ) {
             return {
