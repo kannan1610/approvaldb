@@ -1,0 +1,72 @@
+name: SAST
+
+on:
+  pull_request:          # all branches, all PRs
+
+permissions:
+  contents: read
+  pull-requests: write   # only needed if you want PR comments
+  security-events: write # required for upload-sarif
+
+concurrency:
+  group: sast-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0    # needed for merge-base in git diff
+        with:
+          fetch-depth: 0    # needed for baseline comparison
+
+      - name: Semgrep (JS/TS/HTML/JSON/CSS/XML)
+        run: |
+          semgrep scan \
+            --config p/javascript \
+            --config p/typescript \
+            --config p/security-audit \
+            --config p/secrets \
+            --baseline-commit "${{ github.event.pull_request.base.sha }}" \
+            --error \
+            --sarif --output semgrep.sarif \
+            .
+
+      - name: Upload SARIF
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+
+  cflint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0    # needed for merge-base in git diff
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download CFLint
+        env:
+          CFLINT_VERSION: '1.5.0'   # pin to the version you've tested
+        run: |
+          curl -sSL -o cflint.jar \
+            "https://github.com/Ortus-Solutions/CFLint/releases/download/v${CFLINT_VERSION}/cflint-${CFLINT_VERSION}-all.jar"
+
+      - name: Run CFLint on changed CFML files
+        run: |
+          git fetch origin "${{ github.base_ref }}" --depth=1
+          FILES=$(git diff --name-only --diff-filter=ACMR \
+                  "origin/${{ github.base_ref }}"...HEAD | grep -E '\.(cfc|cfm)$' | paste -sd, - || true)
+          if [ -z "$FILES" ]; then
+            echo "No CFML files changed."; exit 0
+          fi
+          java -jar cflint.jar -file "$FILES" -text -quiet

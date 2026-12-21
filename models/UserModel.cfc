@@ -9,7 +9,7 @@ component accessors="true" output="false" {
                     u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
-             WHERE u.UserID = :userId",
+             WHERE u.UserID = :userId"
             { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
             { datasource : variables.datasource }
         );
@@ -29,7 +29,7 @@ component accessors="true" output="false" {
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
              WHERE LOWER(u.Email) = LOWER(:email)",
-            { email : { value : trim( arguments.email ), cfsqltype : "cf_sql_varchar" } },
+            { email : { value : trim( arguments.email ), cfsqltype : "cf_sql_varchar" } }
             { datasource : variables.datasource }
         );
 

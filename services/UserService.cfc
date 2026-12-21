@@ -28,7 +28,7 @@ component accessors="true" output="false" {
             "payload" : variables.responseHandler.buildPaginated(
                 data = result.rows,
                 page = paging.page,
-                limit = paging.limit,
+                limit = paging.limit
                 totalRecords = result.totalRecords,
                 message = "Users retrieved successfully"
             )
