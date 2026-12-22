@@ -9,8 +9,8 @@ component accessors="true" output="false" {
                     u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt,
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
-             WHERE u.UserID = :userId",
-            { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } }
+             WHERE u.UserID = #arguments.userId#",
+            {}
         );
 
         if ( q.recordCount == 0 ) {
@@ -24,7 +24,7 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "SELECT u.UserID, u.DepartmentID, d.DepartmentName, u.ManagerID,
                     u.FirstName, u.LastName, u.Email, u.PasswordHash,
-                    u.EmployeeCode, u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt
+                    u.EmployeeCode, u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt,
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
              WHERE LOWER(u.Email) = LOWER(:email)",
@@ -246,8 +246,7 @@ component accessors="true" output="false" {
             "UPDATE dbo.Users
              SET IsActive = 0,
                  UpdatedAt = SYSUTCDATETIME()
-             WHERE UserID = :userId",
-            { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
+             WHERE UserID = #arguments.userId#",{}
             { datasource : variables.datasource }
         );
     }
