@@ -1,48 +1,59 @@
-name: SAST syntax
+name: Code Review
 
 on:
+  push:
+    branches: [main, master, develop]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [main, master, develop]
+  workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * *"
 
 permissions:
   contents: read
   pull-requests: write
 
-concurrency:
-  group: syntax-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
-
 jobs:
-  syntax:
+  review:
+    name: review
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
 
-      - name: Download CFLint
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/cflint.jar" https://github.com/cflint/CFLint/releases/download/CFLint-1.5.0/CFLint-1.5.0-all.jar
-          echo "e2b76715c54a4bd44d4b8c3dd9b9d331689ff6ae6bb3bc3f86a29f7d440e325a  $RUNNER_TEMP/cflint.jar" | sha256sum -c -
+      - name: Secret scan
+        id: secrets
+        continue-on-error: true
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
 
-      - name: Syntax check changed files
+      - name: Dependency and config scan
+        id: trivy
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install Semgrep
+        run: pip install semgrep==1.190.0
+
+      - name: Code review
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          CFLINT_JAR: ${{ runner.temp }}/cflint.jar
-        run: python3 .github/scripts/syntax_check.py
-
-      - name: Post review notes
-        if: always() && github.event.pull_request.head.repo.full_name == github.repository
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const fs = require('fs');
-            if (!fs.existsSync('report.md')) return;
-            const marker = '<!-- syntax-review -->';
-            const body = marker + '\n' + fs.readFileSync('report.md', 'utf8').slice(0, 60000);
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
-            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
-            const old = comments.find(c => c.user.type === 'Bot' && c.body.startsWith(marker));
-            if (old) await github.rest.issues.updateComment({ owner, repo, comment_id: old.id, body });
-            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SECRETS_RESULT: ${{ steps.secrets.outcome }}
+          TRIVY_RESULT: ${{ steps.trivy.outcome }}
+        run: python3 .github/scripts/review.py
