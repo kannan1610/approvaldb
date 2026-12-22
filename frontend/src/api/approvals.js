@@ -24,7 +24,7 @@ export const approvalsApi = {
     apiRequest(`/api/v1/approvals/${id}/reject`, {
       method: 'POST',
       body: { comments }
-    }),
+    })
   returnRequest: (id, comments = '') =>
     apiRequest(`/api/v1/approvals/${id}/return`, {
       method: 'POST',

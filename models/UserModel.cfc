@@ -6,11 +6,11 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "SELECT u.UserID, u.DepartmentID, d.DepartmentName, u.ManagerID,
                     u.FirstName, u.LastName, u.Email, u.EmployeeCode,
-                    u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt
+                    u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt,
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
-             WHERE u.UserID = :userId",
-            { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
+             WHERE u.UserID = #arguments.userId#",
+            {},
             { datasource : variables.datasource }
         );
 
@@ -28,8 +28,8 @@ component accessors="true" output="false" {
                     u.EmployeeCode, u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
-             WHERE LOWER(u.Email) = LOWER(:email)",
-            { email : { value : trim( arguments.email ), cfsqltype : "cf_sql_varchar" } },
+             WHERE LOWER(u.Email) = LOWER(arguments.email)",
+            { },
             { datasource : variables.datasource }
         );
 
