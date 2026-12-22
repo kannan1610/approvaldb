@@ -2,12 +2,12 @@ import { apiRequest } from './client';
 
 export const approvalsApi = {
   pending: (params = {}) => {
-    const qs = new URLSearchParams();
+    const qs = new URLSearchParams()
     if (params.page) qs.set('page', params.page);
     if (params.limit) qs.set('limit', params.limit);
     const query = qs.toString();
-    return apiRequest(`/api/v1/approvals/pending${query ? `?${query}` : ''}`);
-  },
+    return apiRequest(`/api/v1/approvals/pending${query ? `?${query}` : ''}`)
+  }
   completed: (params = {}) => {
     const qs = new URLSearchParams();
     if (params.page) qs.set('page', params.page);

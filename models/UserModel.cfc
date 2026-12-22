@@ -6,12 +6,11 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "SELECT u.UserID, u.DepartmentID, d.DepartmentName, u.ManagerID,
                     u.FirstName, u.LastName, u.Email, u.EmployeeCode,
-                    u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt
+                    u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt,
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
              WHERE u.UserID = :userId",
-            { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
-            { datasource : variables.datasource }
+            { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } }
         );
 
         if ( q.recordCount == 0 ) {
@@ -174,7 +173,6 @@ component accessors="true" output="false" {
                     cfsqltype : "cf_sql_nvarchar",
                     null : !len( trim( arguments.data.lastName ?: "" ) )
                 },
-                email : { value : lCase( trim( arguments.data.email ) ), cfsqltype : "cf_sql_nvarchar" },
                 passwordHash : { value : arguments.data.passwordHash, cfsqltype : "cf_sql_nvarchar" },
                 employeeCode : {
                     value : trim( arguments.data.employeeCode ?: "" ),
@@ -414,8 +412,7 @@ component accessors="true" output="false" {
         queryExecute(
             "UPDATE dbo.RefreshTokens
              SET RevokedAt = SYSUTCDATETIME()
-             WHERE TokenHash = :tokenHash AND RevokedAt IS NULL",
-            { tokenHash : { value : arguments.tokenHash, cfsqltype : "cf_sql_nvarchar" } },
+             WHERE TokenHash = #arguments.tokenHash# AND RevokedAt IS NULL",{}
             { datasource : variables.datasource }
         );
     }
