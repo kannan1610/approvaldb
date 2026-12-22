@@ -6,11 +6,12 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "SELECT u.UserID, u.DepartmentID, d.DepartmentName, u.ManagerID,
                     u.FirstName, u.LastName, u.Email, u.EmployeeCode,
-                    u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt,
+                    u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
-             WHERE u.UserID = #arguments.userId#",
-            {}
+             WHERE u.UserID = :userId",
+            { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
+            { datasource : variables.datasource }
         );
 
         if ( q.recordCount == 0 ) {
@@ -24,7 +25,7 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "SELECT u.UserID, u.DepartmentID, d.DepartmentName, u.ManagerID,
                     u.FirstName, u.LastName, u.Email, u.PasswordHash,
-                    u.EmployeeCode, u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt,
+                    u.EmployeeCode, u.PhoneNumber, u.IsActive, u.CreatedAt, u.UpdatedAt
              FROM dbo.Users u
              LEFT JOIN dbo.Departments d ON d.DepartmentID = u.DepartmentID
              WHERE LOWER(u.Email) = LOWER(:email)",
@@ -246,7 +247,8 @@ component accessors="true" output="false" {
             "UPDATE dbo.Users
              SET IsActive = 0,
                  UpdatedAt = SYSUTCDATETIME()
-             WHERE UserID = #arguments.userId#",{}
+             WHERE UserID = :userId",
+            { userId : { value : arguments.userId, cfsqltype : "cf_sql_integer" } },
             { datasource : variables.datasource }
         );
     }
@@ -412,7 +414,8 @@ component accessors="true" output="false" {
         queryExecute(
             "UPDATE dbo.RefreshTokens
              SET RevokedAt = SYSUTCDATETIME()
-             WHERE TokenHash = #arguments.tokenHash# AND RevokedAt IS NULL",{}
+             WHERE TokenHash = :tokenHash AND RevokedAt IS NULL",
+            { tokenHash : { value : arguments.tokenHash, cfsqltype : "cf_sql_nvarchar" } },
             { datasource : variables.datasource }
         );
     }

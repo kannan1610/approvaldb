@@ -8,7 +8,7 @@ component accessors="true" output="false" {
     property name="responseHandler";
     property name="appConstants";
 
-    public structs function listUsers( required struct rc ) {
+    public struct function listUsers( required struct rc ) {
         var paging = variables.validationHelper.parsePagination(
             rc = arguments.rc,
             defaultLimit = variables.appConstants.DEFAULT_LIMIT,
