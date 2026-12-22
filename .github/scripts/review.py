@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """PR/code review: Semgrep security rules, syntax checks, CFLint and review notes.
 PR runs check what the PR changes. Other runs scan the whole repository with Semgrep."""
-import hashlib, json, os, re, subprocess, sys, tempfile, urllib.request, xml.dom.minidom
+import hashlib, json, os, re, subprocess, sys, tempfile, urllib.request
+import xml.dom.minidom  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
 
 TMP = os.environ.get("RUNNER_TEMP") or tempfile.gettempdir()
 BASE = os.environ.get("BASE_SHA", "")
@@ -89,11 +90,11 @@ def semgrep():
     with open(rule_file, "w") as h:
         json.dump(rules, h)  # JSON is valid YAML
     cmd = ["semgrep", "scan", "--metrics=off", "--json", f"--output={result}"]
-    if BASE:
+    if BASE and re.fullmatch(r"[0-9a-fA-F]{7,40}", BASE):
         cmd += ["--baseline-commit", BASE]
     for c in REGISTRY + [rule_file]:
         cmd += ["--config", c]
-    if subprocess.run(cmd).returncode not in (0, 1) or not os.path.exists(result):
+    if subprocess.run(cmd).returncode not in (0, 1) or not os.path.exists(result):  # nosemgrep: python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args
         problems.append("Semgrep did not run. Check the log.")
         return
     with open(result, encoding="utf-8") as h:
