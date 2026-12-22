@@ -1,3 +1,18 @@
+name: SAST syntax
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: syntax-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
   syntax:
     runs-on: ubuntu-latest
     steps:
@@ -5,24 +20,29 @@
         with:
           fetch-depth: 0
 
-      - name: Syntax check changed files
+      - name: Download CFLint
         run: |
-          echo '{"rules":{}}' > "$RUNNER_TEMP/stylelint.json"
-          git diff --name-only --diff-filter=ACMR \
-            "${{ github.event.pull_request.base.sha }}"...HEAD > "$RUNNER_TEMP/files.txt"
-          failed=0
-          while IFS= read -r f; do
-            echo "Checking $f"
-            case "$f" in
-              *.js|*.jsx|*.ts|*.tsx)
-                npx --yes esbuild@0.25.0 "$f" --log-level=error > /dev/null || failed=1 ;;
-              *tsconfig*.json) ;;   # allows comments, so skip
-              *.json)
-                python3 -m json.tool "$f" > /dev/null || { echo "::error file=$f::Invalid JSON"; failed=1; } ;;
-              *.xml)
-                python3 -c 'import sys,xml.dom.minidom as m; m.parse(sys.argv[1])' "$f" || { echo "::error file=$f::Invalid XML"; failed=1; } ;;
-              *.css)
-                npx --yes stylelint@16.10.0 "$f" --config "$RUNNER_TEMP/stylelint.json" || failed=1 ;;
-            esac
-          done < "$RUNNER_TEMP/files.txt"
-          exit $failed
+          curl -fsSL -o "$RUNNER_TEMP/cflint.jar" https://github.com/cflint/CFLint/releases/download/CFLint-1.5.0/CFLint-1.5.0-all.jar
+          echo "e2b76715c54a4bd44d4b8c3dd9b9d331689ff6ae6bb3bc3f86a29f7d440e325a  $RUNNER_TEMP/cflint.jar" | sha256sum -c -
+
+      - name: Syntax check changed files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CFLINT_JAR: ${{ runner.temp }}/cflint.jar
+        run: python3 .github/scripts/syntax_check.py
+
+      - name: Post review notes
+        if: always() && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const fs = require('fs');
+            if (!fs.existsSync('report.md')) return;
+            const marker = '<!-- syntax-review -->';
+            const body = marker + '\n' + fs.readFileSync('report.md', 'utf8').slice(0, 60000);
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const old = comments.find(c => c.user.type === 'Bot' && c.body.startsWith(marker));
+            if (old) await github.rest.issues.updateComment({ owner, repo, comment_id: old.id, body });
+            else await github.rest.issues.createComment({ owner, repo, issue_number, body });
