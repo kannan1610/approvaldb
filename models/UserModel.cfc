@@ -173,6 +173,7 @@ component accessors="true" output="false" {
                     cfsqltype : "cf_sql_nvarchar",
                     null : !len( trim( arguments.data.lastName ?: "" ) )
                 },
+                email : { value : lCase( trim( arguments.data.email ) ), cfsqltype : "cf_sql_nvarchar" },
                 passwordHash : { value : arguments.data.passwordHash, cfsqltype : "cf_sql_nvarchar" },
                 employeeCode : {
                     value : trim( arguments.data.employeeCode ?: "" ),
