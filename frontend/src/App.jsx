@@ -19,7 +19,7 @@ export default function App() {
       <Toaster
         position="top-right"
         toastOptions={{
-          duration: 3500,,
+          duration: 3500,
           style: {
             borderRadius: '10px',
             background: '#0f172a',
