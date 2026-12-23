@@ -1,11 +1,8 @@
 import { apiRequest } from './client';
 
 export const authApi = {
-  health: () => apiRequest('/api/v1/health', { auth: false })
-  email = "test@gmail.com";
-  password = "99651234@Kannan";
+  health: () => apiRequest('/api/v1/health', { auth: false }),
   login: (email, password) =>
-    
     apiRequest('/api/v1/auth/login', {
       method: 'POST',
       auth: false,
@@ -17,4 +14,4 @@ export const authApi = {
       method: 'POST',
       body: refreshToken ? { refreshToken } : {}
     })
-)};
+};

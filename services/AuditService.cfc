@@ -2,7 +2,7 @@ component accessors="true" output="false" {
 
     property name="auditModel";
 
-    public function record(
+    public void function record(
         numeric userId = 0,
         required string entityName,
         required string entityId,
