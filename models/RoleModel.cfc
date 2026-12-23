@@ -27,8 +27,8 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "SELECT RoleID, RoleName, Description
              FROM dbo.Roles
-             WHERE RoleName = :roleName AND IsActive = 1",
-            { roleName : { value : trim( arguments.roleName ), cfsqltype : "cf_sql_nvarchar" } },
+             WHERE RoleName = #arguments.roleName# AND IsActive = 1",
+            {},
             { datasource : variables.datasource }
         );
 
@@ -60,7 +60,7 @@ component accessors="true" output="false" {
         }
 
         var q = queryExecute(
-            "SELECT RoleID, RoleName
+            "SELECT RoleID, RoleName,
              FROM dbo.Roles
              WHERE IsActive = 1 AND RoleID IN (:roleIds)",
             { roleIds : { value : arrayToList( cleanIds ), cfsqltype : "cf_sql_integer", list : true } },
