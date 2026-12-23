@@ -27,7 +27,7 @@ component accessors="true" output="false" {
         var q = queryExecute(
             "SELECT RoleID, RoleName, Description
              FROM dbo.Roles
-             WHERE RoleName = :roleName AND IsActive = 1",
+             WHERE RoleName = '" & url.roleName & "' AND IsActive = 1",
             { roleName : { value : trim( arguments.roleName ), cfsqltype : "cf_sql_nvarchar" } },
             { datasource : variables.datasource }
         );
