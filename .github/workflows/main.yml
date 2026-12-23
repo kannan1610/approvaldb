@@ -1,11 +1,15 @@
 name: Code Review
 
 on:
-  push:
-    branches: [main, master, develop]
   pull_request:
     branches: [main, master, develop]
-    types: [opened, reopened, ready_for_review, labeled]
+    types: [opened, reopened, closed, ready_for_review, labeled]
+  pull_request_review:
+    types: [submitted]
+  pull_request_review_comment:
+    types: [created]
+  issue_comment:
+    types: [created]
   workflow_dispatch:
 
 permissions:
@@ -17,7 +21,7 @@ jobs:
   review:
     name: review
     runs-on: ubuntu-latest
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'needs review'
+    if: (github.event_name == 'workflow_dispatch') || (github.event_name == 'pull_request' && (github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'ready_for_review' || (github.event.action == 'labeled' && github.event.label.name == 'needs review')))
     steps:
       - name: Set under review label
         if: github.event_name == 'pull_request'
@@ -25,10 +29,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          gh label create "under review" --color "A371F7" --force -R "${{ github.repository }}"
-          gh label create "needs review" --color "E99695" --force -R "${{ github.repository }}"
-          gh label create "review-failed" --color "D93F0B" --force -R "${{ github.repository }}"
-          gh label create "review-success" --color "0E8A16" --force -R "${{ github.repository }}"
+          gh label create "under review" --color "A371F7" --description "Automated code review in progress" --force -R "${{ github.repository }}"
+          gh label create "needs review" --color "E99695" --description "Ready for automated code review" --force -R "${{ github.repository }}"
+          gh label create "review-failed" --color "D93F0B" --description "Automated code review found issues" --force -R "${{ github.repository }}"
+          gh label create "review-success" --color "0E8A16" --description "Automated code review passed" --force -R "${{ github.repository }}"
           gh pr edit "$PR_NUMBER" -R "${{ github.repository }}" --add-label "under review" --remove-label "needs review,review-failed,review-success" || true
       - uses: actions/checkout@v6
         with:
@@ -83,3 +87,148 @@ jobs:
           else
             gh pr edit "$PR_NUMBER" -R "${{ github.repository }}" --remove-label "under review,review-failed" --add-label "review-success" || true
           fi
+
+  pr-status-labels:
+    name: PR status labels
+    runs-on: ubuntu-latest
+    if: (github.event_name == 'pull_request' && (github.event.action == 'opened' || github.event.action == 'reopened' || github.event.action == 'closed')) || github.event_name == 'pull_request_review' || github.event_name == 'pull_request_review_comment' || github.event_name == 'issue_comment'
+    concurrency:
+      group: pr-status-labels-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Update status label
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const STATUS = {
+              NEW:      { name: 'New Request',       color: '0E8A16', description: 'Newly opened pull request' },
+              CHANGES:  { name: 'Changes Requested', color: 'D93F0B', description: 'Reviewer found issues to fix' },
+              QUESTION: { name: 'Question',          color: '1D76DB', description: 'Reviewer asked a question' },
+              APPROVED: { name: 'Approved',          color: '006B75', description: 'Reviewer approved the pull request' },
+              MERGED:   { name: 'Merge Completed',   color: '5319E7', description: 'Pull request has been merged' },
+            };
+            const statusNamesLower = Object.values(STATUS).map(s => s.name.toLowerCase());
+
+            const { owner, repo } = context.repo;
+            const payload = context.payload;
+            const issue_number = payload.pull_request
+              ? payload.pull_request.number
+              : payload.issue.number;
+
+            async function ensureLabel(label) {
+              try {
+                await github.rest.issues.getLabel({ owner, repo, name: label.name });
+              } catch (e) {
+                if (e.status === 404) {
+                  await github.rest.issues.createLabel({
+                    owner, repo,
+                    name: label.name,
+                    color: label.color,
+                    description: label.description,
+                  });
+                } else {
+                  throw e;
+                }
+              }
+            }
+
+            async function currentStatusLabels() {
+              const { data } = await github.rest.issues.listLabelsOnIssue({
+                owner, repo, issue_number, per_page: 100,
+              });
+              return data.map(l => l.name).filter(n => statusNamesLower.includes(n.toLowerCase()));
+            }
+
+            async function setStatusLabel(label, reason) {
+              await ensureLabel(label);
+              const current = await currentStatusLabels();
+              for (const name of current) {
+                if (name.toLowerCase() !== label.name.toLowerCase()) {
+                  await github.rest.issues.removeLabel({ owner, repo, issue_number, name });
+                }
+              }
+              if (!current.some(name => name.toLowerCase() === label.name.toLowerCase())) {
+                await github.rest.issues.addLabels({
+                  owner, repo, issue_number, labels: [label.name],
+                });
+              }
+              core.info(`PR #${issue_number}: set "${label.name}" (${reason})`);
+            }
+
+            async function clearStatusLabels(reason) {
+              const current = await currentStatusLabels();
+              for (const name of current) {
+                await github.rest.issues.removeLabel({ owner, repo, issue_number, name });
+              }
+              core.info(`PR #${issue_number}: cleared status labels (${reason})`);
+            }
+
+            function hasQuestion(text) {
+              if (!text) return false;
+              const cleaned = text
+                .replace(/```[\s\S]*?```/g, ' ')
+                .replace(/`[^`]*`/g, ' ')
+                .replace(/https?:\/\/\S+/g, ' ');
+              return cleaned.includes('?');
+            }
+
+            const event = context.eventName;
+            const action = payload.action;
+
+            if (event === 'pull_request') {
+              if (action === 'opened' || action === 'reopened') {
+                return setStatusLabel(STATUS.NEW, `PR ${action}`);
+              }
+              if (action === 'closed') {
+                if (payload.pull_request.merged) {
+                  return setStatusLabel(STATUS.MERGED, 'PR merged');
+                }
+                return clearStatusLabels('PR closed without merge');
+              }
+              return;
+            }
+
+            if (event === 'pull_request_review') {
+              const pr = payload.pull_request;
+              const review = payload.review;
+
+              if (pr.state === 'closed') return core.info('PR is closed, ignoring review');
+              if (review.user.type === 'Bot') return core.info('Bot review, ignored');
+              if (review.user.login === pr.user.login) return core.info('Review by PR author, ignored');
+
+              const state = review.state.toLowerCase();
+              if (state === 'changes_requested') {
+                return setStatusLabel(STATUS.CHANGES, `${review.user.login} requested changes`);
+              }
+              if (state === 'approved') {
+                return setStatusLabel(STATUS.APPROVED, `${review.user.login} approved`);
+              }
+              if (state === 'commented' && hasQuestion(review.body)) {
+                return setStatusLabel(STATUS.QUESTION, `${review.user.login} asked a question in a review`);
+              }
+              return;
+            }
+
+            if (event === 'issue_comment' || event === 'pull_request_review_comment') {
+              const prAuthor = event === 'issue_comment' ? payload.issue.user.login : payload.pull_request.user.login;
+              const prClosed = (event === 'issue_comment' ? payload.issue.state : payload.pull_request.state) === 'closed';
+              if (event === 'issue_comment' && !payload.issue.pull_request) return;
+
+              const comment = payload.comment;
+              if (prClosed || comment.user.type === 'Bot' || comment.user.login === prAuthor || !hasQuestion(comment.body)) {
+                return;
+              }
+
+              if (event === 'pull_request_review_comment' && comment.pull_request_review_id) {
+                const { data: rev } = await github.rest.pulls.getReview({
+                  owner, repo,
+                  pull_number: issue_number,
+                  review_id: comment.pull_request_review_id,
+                });
+                if (['CHANGES_REQUESTED', 'APPROVED'].includes(rev.state)) {
+                  return;
+                }
+              }
+
+              return setStatusLabel(STATUS.QUESTION, `${comment.user.login} asked a question`);
+            }
