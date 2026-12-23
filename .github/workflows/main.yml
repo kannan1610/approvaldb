@@ -33,7 +33,7 @@ jobs:
           gh label create "needs review" --color "E99695" --description "Ready for automated code review" --force -R "${{ github.repository }}"
           gh label create "review-failed" --color "D93F0B" --description "Automated code review found issues" --force -R "${{ github.repository }}"
           gh label create "review-success" --color "0E8A16" --description "Automated code review passed" --force -R "${{ github.repository }}"
-          gh pr edit "$PR_NUMBER" -R "${{ github.repository }}" --add-label "under review" --remove-label "needs review,review-failed,review-success" || true
+          gh pr edit "$PR_NUMBER" -R "${{ github.repository }}" --add-label "under review" --remove-label "New Request,needs review,review-failed,review-success" || true
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
