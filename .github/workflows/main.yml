@@ -28,7 +28,8 @@ jobs:
           gh label create "under review" --color "A371F7" --force -R "${{ github.repository }}"
           gh label create "needs review" --color "E99695" --force -R "${{ github.repository }}"
           gh label create "review-failed" --color "D93F0B" --force -R "${{ github.repository }}"
-          gh pr edit "$PR_NUMBER" -R "${{ github.repository }}" --add-label "under review" --remove-label "needs review,review-failed" || true
+          gh label create "review-success" --color "0E8A16" --force -R "${{ github.repository }}"
+          gh pr edit "$PR_NUMBER" -R "${{ github.repository }}" --add-label "under review" --remove-label "needs review,review-failed,review-success" || true
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
@@ -80,5 +81,5 @@ jobs:
           if [ "$REVIEW_OUTCOME" != "success" ]; then
             gh pr edit "$PR_NUMBER" -R "${{ github.repository }}" --remove-label "under review" --add-label "review-failed" || true
           else
-            gh pr edit "$PR_NUMBER" -R "${{ github.repository }}" --remove-label "under review,review-failed" || true
+            gh pr edit "$PR_NUMBER" -R "${{ github.repository }}" --remove-label "under review,review-failed" --add-label "review-success" || true
           fi
