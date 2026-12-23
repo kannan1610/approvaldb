@@ -5,19 +5,30 @@ on:
     branches: [main, master, develop]
   pull_request:
     branches: [main, master, develop]
+    types: [opened, reopened, ready_for_review, labeled]
   workflow_dispatch:
-  schedule:
-    - cron: "30 2 * * *"
 
 permissions:
   contents: read
+  issues: write
   pull-requests: write
 
 jobs:
   review:
     name: review
     runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'needs review'
     steps:
+      - name: Set under review label
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh label create "under review" --color "A371F7" --force -R "${{ github.repository }}"
+          gh label create "needs review" --color "E99695" --force -R "${{ github.repository }}"
+          gh label create "review-failed" --color "D93F0B" --force -R "${{ github.repository }}"
+          gh pr edit "$PR_NUMBER" -R "${{ github.repository }}" --add-label "under review" --remove-label "needs review,review-failed" || true
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
@@ -50,6 +61,7 @@ jobs:
         run: pip install semgrep==1.190.0
 
       - name: Code review
+        id: code_review
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -57,3 +69,16 @@ jobs:
           SECRETS_RESULT: ${{ steps.secrets.outcome }}
           TRIVY_RESULT: ${{ steps.trivy.outcome }}
         run: python3 .github/scripts/review.py
+
+      - name: Update PR review labels
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEW_OUTCOME: ${{ steps.code_review.outcome }}
+        run: |
+          if [ "$REVIEW_OUTCOME" != "success" ]; then
+            gh pr edit "$PR_NUMBER" -R "${{ github.repository }}" --remove-label "under review" --add-label "review-failed" || true
+          else
+            gh pr edit "$PR_NUMBER" -R "${{ github.repository }}" --remove-label "under review,review-failed" || true
+          fi
